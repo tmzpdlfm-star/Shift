@@ -517,7 +517,16 @@ $("#memo").addEventListener("touchend",()=>{
   }
 });
 $("#mGrid").addEventListener("click",e=>{const c=e.target.closest("[data-memo]");if(c)openMemoEdit(c.dataset.memo)});
-setTimeout(()=>{try{if(!localStorage.getItem("roster-guide-seen"))showGuide()}catch(e){}},1200);
+// 처음 연 사람: 저장된 로그인이 없으면 "내 이름 고르기"를 설명과 함께 먼저 띄우고,
+// 사용법은 이름을 고른 뒤에 보여준다. 이미 로그인된 기기는 사용법을 본 적 없을 때만 띄운다.
+function guideSeen(){try{return !!localStorage.getItem("roster-guide-seen")}catch(e){return true}}
+// 실제 이름 명단을 불러온 뒤에 띄운다 (최대 10초 기다림)
+(function firstRun(tries){
+  if(!S.cfgLoaded&&tries<20)return setTimeout(()=>firstRun(tries+1),500);
+  if($("#sheet").classList.contains("show"))return;
+  if(!S.me&&!lsGet())return pickMe(true);
+  if(!guideSeen())showGuide();
+})(0);
 
 // ---- 홈 화면 설치 버튼 ----
 // 안드로이드 크롬: 설치 조건을 만족하면 beforeinstallprompt 이벤트를 받아 버튼으로 설치 창을 띄운다.
@@ -841,10 +850,15 @@ function tryAuto(){
   if(pr.pin&&pr.pin===o.h)S.me=o.pid;
   else lsSet(null);
 }
-function login(pid,h){S.me=pid;lsSet({pid,h});ADMIN_OK=false;closeSheet();render();toast("로그인했어요")}
+function login(pid,h){S.me=pid;lsSet({pid,h});ADMIN_OK=false;closeSheet();render();toast("로그인했어요");if(!guideSeen())setTimeout(showGuide,700)}
 
-function pickMe(){
-  let b='<h3>내 이름 고르기</h3><div class="note">이름을 고르고 비밀번호를 입력하면, 이 기기에서는 다음부터 자동으로 들어옵니다.</div><div class="codes" style="grid-template-columns:repeat(2,1fr);margin-top:10px">';
+function pickMe(welcome){
+  let b=welcome?`<h3>환영합니다 👋</h3><div class="note">교대 근무표를 처음 여셨네요. 먼저 <b>본인 이름</b>을 아래에서 골라 주세요.<br>
+  · 처음이면 비밀번호 숫자 4자리를 정하게 됩니다. 잊지 않게 기억해 두세요.<br>
+  · 한 번 고르면 이 기기에서는 다음부터 자동으로 들어옵니다.<br>
+  · 이름을 골라야 내 근태를 고치고, 내 조 달력을 볼 수 있어요.<br>
+  지금 고르지 않으려면 바깥을 눌러 닫고, 나중에 "설정 → 개인 설정 → 내 이름 선택"에서 고를 수 있어요.</div>`:'<h3>내 이름 고르기</h3><div class="note">이름을 고르고 비밀번호를 입력하면, 이 기기에서는 다음부터 자동으로 들어옵니다.</div>';
+  b+='<div class="codes" style="grid-template-columns:repeat(2,1fr);margin-top:10px">';
   S.cfg.staff.forEach(p=>{b+=`<button data-pid="${p.id}">${esc(p.team)} ${esc(dispName(p))}</button>`});
   b+='</div>';
   sheet(b,e=>{const pid=e.target.closest("button")&&e.target.closest("button").dataset.pid;if(pid)askPin(pid)});
@@ -1038,6 +1052,7 @@ async function saveSettings(){
 function subscribe(){
   S.db.doc("config/main").onSnapshot(snap=>{
     if(snap.exists){S.cfg=Object.assign(defaultCfg(),snap.data())}
+    S.cfgLoaded=true;
     render();
   },()=>toast("설정을 불러오지 못했어요"));
   defaultStaff().forEach(p=>{
