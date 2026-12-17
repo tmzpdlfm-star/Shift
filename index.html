@@ -348,7 +348,26 @@ $("#today").onclick=()=>{
   S.sel={pid:S.sel?S.sel.pid:null,iso:todayIso()};
   S.today=todayIso();
   render();
+  centerToday();
 };
+// 오늘 칸을 화면 가운데로 옮긴다 (전체 표는 가로, 달력은 세로)
+function centerToday(){
+  const pane=$("#pane");
+  const th=pane.querySelector("th.dh.today");
+  if(th){
+    const nmW=(pane.querySelector("th.nm")||{offsetWidth:96}).offsetWidth;
+    const view=pane.clientWidth-nmW;
+    const left=th.offsetLeft-nmW-(view-th.offsetWidth)/2;
+    pane.scrollTo({left:Math.max(0,left),behavior:"smooth"});
+    return;
+  }
+  const cd=pane.querySelector(".cd.today");
+  if(cd){
+    const pr=pane.getBoundingClientRect(),cr=cd.getBoundingClientRect();
+    const top=pane.scrollTop+(cr.top-pr.top)-(pane.clientHeight-cr.height)/2;
+    pane.scrollTo({top:Math.max(0,top),behavior:"smooth"});
+  }
+}
 $("#settings").onclick=()=>openSettingsMenu();
 
 // 설정 메뉴: 관리자설정(비밀번호 입력) 또는 내 이름 선택
