@@ -344,9 +344,11 @@ $("#settings").onclick=()=>openSettingsMenu();
 function openSettingsMenu(){
   sheet(`<h3>설정</h3>
   <div class="row" style="margin-top:10px"><button id="mAdmin" class="pri" style="flex:1">관리자설정</button><button id="mPick" class="ghost" style="flex:1">내 이름 선택</button></div>
+  ${S.me?'<div class="row"><button id="mPw" class="ghost" style="flex:1">비밀번호 변경</button></div>':""}
   <div class="row"><button id="mClose" class="ghost" style="flex:1">닫기</button></div>`,e=>{
     const x=e.target.closest("button");if(!x)return;
     if(x.id==="mAdmin")return openSettings();
+    if(x.id==="mPw")return openChangePin();
     // 기존 로그인은 새 이름을 실제로 로그인할 때까지 유지한다 (그냥 닫으면 그대로)
     if(x.id==="mPick"){closeSheet();pickMe();return}
     if(x.id==="mClose")closeSheet();
@@ -782,6 +784,36 @@ function askPin(pid){
       S.people[pid]=Object.assign({},pr,{pin:h});
     }else if(pr.pin!==h)return setMsg("비밀번호가 맞지 않아요");
     login(pid,h);
+  });
+}
+
+// 내 비밀번호 변경 (현재 비밀번호 확인 후 새 비밀번호 저장)
+function openChangePin(){
+  const pid=S.me;if(!pid)return;
+  sheet(`<h3>비밀번호 변경</h3><div class="note">현재 비밀번호를 맞게 입력한 뒤 새 비밀번호 4자리를 두 번 입력해 주세요.</div>
+  <div class="row" style="margin-top:8px"><span style="width:92px;font-size:13px">현재 비밀번호</span><input id="cpw" type="password" inputmode="numeric" maxlength="4"></div>
+  <div class="row"><span style="width:92px;font-size:13px">새 비밀번호</span><input id="npw" type="password" inputmode="numeric" maxlength="4"></div>
+  <div class="row"><span style="width:92px;font-size:13px">새 비밀번호 확인</span><input id="npw2" type="password" inputmode="numeric" maxlength="4"></div>
+  <div class="row"><button id="pwSave" class="pri" style="flex:1">변경</button><button id="pwClose" class="ghost" style="flex:1">닫기</button></div>
+  <div class="msg" id="smsg"></div>`,async e=>{
+    const x=e.target.closest("button");if(!x)return;
+    if(x.id==="pwClose")return closeSheet();
+    if(x.id!=="pwSave")return;
+    const cur=$("#cpw").value,nw=$("#npw").value,nw2=$("#npw2").value;
+    const pr=S.people[pid]||{};
+    if(!/^\d{4}$/.test(cur))return setMsg("현재 비밀번호 4자리를 입력해 주세요");
+    if((await hash(pid,cur))!==pr.pin)return setMsg("현재 비밀번호가 맞지 않아요");
+    if(!/^\d{4}$/.test(nw))return setMsg("새 비밀번호는 숫자 4자리로 정해 주세요");
+    if(nw!==nw2)return setMsg("새 비밀번호가 서로 달라요");
+    if(nw===cur)return setMsg("지금과 다른 비밀번호로 정해 주세요");
+    if(!S.db)return setMsg("저장소에 연결되지 않았어요");
+    const nh=await hash(pid,nw);
+    try{
+      await S.db.doc("people/"+pid).set(pdoc(pid,{pin:nh}));
+      S.people[pid]=Object.assign({},pr,{pin:nh});
+      lsSet({pid,h:nh});   // 이 기기의 자동 로그인도 새 비밀번호로 갱신
+      closeSheet();toast("비밀번호를 바꿨어요");
+    }catch(err){setMsg("저장하지 못했어요. 편집 권한을 확인해 주세요.")}
   });
 }
 
