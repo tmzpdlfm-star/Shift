@@ -343,15 +343,25 @@ $("#settings").onclick=()=>openSettingsMenu();
 // 설정 메뉴: 관리자설정(비밀번호 입력) 또는 내 이름 선택
 function openSettingsMenu(){
   sheet(`<h3>설정</h3>
-  <div class="row" style="margin-top:10px"><button id="mAdmin" class="pri" style="flex:1">관리자설정</button><button id="mPick" class="ghost" style="flex:1">내 이름 선택</button></div>
-  ${S.me?'<div class="row"><button id="mPw" class="ghost" style="flex:1">비밀번호 변경</button></div>':""}
+  <div class="row" style="margin-top:10px"><button id="mAdmin" class="pri" style="flex:1">관리자설정</button><button id="mPersonal" class="ghost" style="flex:1">개인 설정</button></div>
   <div class="row"><button id="mClose" class="ghost" style="flex:1">닫기</button></div>`,e=>{
     const x=e.target.closest("button");if(!x)return;
     if(x.id==="mAdmin")return openSettings();
+    if(x.id==="mPersonal")return openPersonalMenu();
+    if(x.id==="mClose")closeSheet();
+  });
+}
+
+// 개인 설정: 내 이름 선택, 비밀번호 변경
+function openPersonalMenu(){
+  sheet(`<h3>개인 설정</h3>
+  <div class="row" style="margin-top:10px"><button id="mPick" class="ghost" style="flex:1">내 이름 선택</button>${S.me?'<button id="mPw" class="ghost" style="flex:1">비밀번호 변경</button>':""}</div>
+  <div class="row"><button id="pBack" class="ghost" style="flex:1">뒤로</button></div>`,e=>{
+    const x=e.target.closest("button");if(!x)return;
+    if(x.id==="pBack")return openSettingsMenu();
     if(x.id==="mPw")return openChangePin();
     // 기존 로그인은 새 이름을 실제로 로그인할 때까지 유지한다 (그냥 닫으면 그대로)
     if(x.id==="mPick"){closeSheet();pickMe();return}
-    if(x.id==="mClose")closeSheet();
   });
 }
 
