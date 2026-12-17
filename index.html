@@ -288,7 +288,7 @@ function render(){
   const key=S.y+"-"+S.m;
   if(S.scrolledFor!==key){S.scrolledFor=key;pane.scrollLeft=todayScroll(pane)}
   const mp=S.me&&S.cfg.staff.find(p=>p.id===S.me);
-  $("#me").innerHTML=mp?`내 이름 <b>${esc(mp.team)} ${esc(dispName(mp))}</b> <button id="rename" class="ghost">이름 수정</button> <button id="viewtoggle" class="ghost">${viewMine()?"모든 조 보기":"내 조만 보기"}</button> <button id="notify" class="ghost">${(S.people[S.me]||{}).notify?"알림 끄기":"알림 켜기"}</button>`:`<button id="pickme" class="pri">내 이름 고르기</button><span>이름을 고르면 근태를 고칠 수 있어요</span>`;
+  $("#me").innerHTML=mp?`내 이름 <b>${esc(mp.team)} ${esc(dispName(mp))}</b> <button id="rename" class="ghost">이름 수정</button> <button id="viewtoggle" class="ghost">${viewMine()?"모든 조 보기":"내 조만 보기"}</button>`:`<button id="pickme" class="pri">내 이름 고르기</button><span>이름을 고르면 근태를 고칠 수 있어요</span>`;
 }
 
 // ---- 화면 이벤트 ----
@@ -329,7 +329,6 @@ $("#me").addEventListener("click",e=>{
   const b=e.target.closest("button");if(!b)return;
   if(b.id==="rename")return openRename();
   if(b.id==="viewtoggle"){setViewMine(!viewMine());render();return}
-  if(b.id==="notify")return setNotify(!((S.people[S.me]||{}).notify));
   if(b.id==="logout"){lsSet(null);S.me=null;render();pickMe()}
   if(b.id==="pickme")pickMe();
 });
@@ -360,10 +359,12 @@ function openSettingsMenu(){
 function openPersonalMenu(){
   sheet(`<h3>개인 설정</h3>
   <div class="row" style="margin-top:10px"><button id="mPick" class="ghost" style="flex:1">내 이름 선택</button>${S.me?'<button id="mPw" class="ghost" style="flex:1">비밀번호 변경</button>':""}</div>
+  ${S.me?`<div class="row"><button id="pNotify" class="ghost" style="flex:1">${(S.people[S.me]||{}).notify?"알림 끄기":"알림 켜기"}</button></div>`:""}
   <div class="row"><button id="pBack" class="ghost" style="flex:1">뒤로</button></div>`,e=>{
     const x=e.target.closest("button");if(!x)return;
     if(x.id==="pBack")return openSettingsMenu();
     if(x.id==="mPw")return openChangePin();
+    if(x.id==="pNotify"){const on=!((S.people[S.me]||{}).notify);closeSheet();return setNotify(on)}
     // 기존 로그인은 새 이름을 실제로 로그인할 때까지 유지한다 (그냥 닫으면 그대로)
     if(x.id==="mPick"){closeSheet();pickMe();return}
   });
