@@ -281,6 +281,7 @@ function todayScroll(pane){const tn=pane.querySelector("th.dh.today");return tn?
 function render(){
   $("#title").textContent=S.cfg.title||"교대 근무표";
   $("#mon").textContent=S.y+"년 "+S.m+"월";
+  applyHdr();
   const pane=$("#pane");
   pane.innerHTML=buildView(S.y,S.m);
   fitTable();
@@ -554,7 +555,8 @@ function hdrOpen(){try{return localStorage.getItem("roster-hdr-open")!=="0"}catc
 function applyHdr(){
   const open=hdrOpen();
   document.body.classList.toggle("hdr-hidden",!open);
-  $("#hdrToggle").textContent=open?"▲":"▼";
+  // 접혀 있어도 몇 년 몇 월인지 보이도록, 손잡이 줄에 년월을 함께 적는다
+  $("#hdrToggle").textContent=(S.y&&S.m?S.y+"년 "+S.m+"월  ":"")+(open?"▲":"▼");
   fitTable();
 }
 $("#hdrToggle").onclick=()=>{
