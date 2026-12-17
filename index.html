@@ -82,6 +82,13 @@ td.tday{box-shadow:inset 2px 0 var(--brown),inset -2px 0 var(--brown)}
 td.sel{outline:3px solid var(--pickline);outline-offset:-3px;z-index:1}
 td.mine{cursor:pointer}
 td.free{color:#555}
+#ptr{position:absolute;left:50%;top:6px;z-index:20;display:flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:5px 12px;font-size:12px;color:var(--mute);box-shadow:0 2px 6px rgba(0,0,0,.12);pointer-events:none;transition:opacity .12s}
+#ptr .ptr-ic{display:inline-block;font-size:15px;color:var(--pick);transition:transform .15s}
+#ptr.ready .ptr-ic{transform:rotate(180deg)}
+#ptr.ready{color:var(--ink)}
+#ptr.spin .ptr-ic{animation:ptrspin .7s linear infinite}
+@keyframes ptrspin{to{transform:rotate(360deg)}}
+
 /* 모든 조 보기: 한 화면에 전부 들어가도록 줄 높이를 화면에 맞춘다 */
 table.fit th,table.fit td{height:var(--rowh,34px);padding:0}
 table.fit thead th{height:44px}
@@ -550,24 +557,43 @@ $("#instBtn").onclick=async()=>{
 initInstallBar();
 
 // ---- 당겨서 새로고침 (아이폰 홈 화면 앱은 기본 새로고침이 없어서 직접 처리) ----
-// 근무표가 맨 위에 있을 때 손가락으로 아래로 충분히 당기면 새로고침한다.
+// 근무표가 맨 위에 있을 때 아래로 당기면 화살표가 따라 내려오고, 충분히 당긴 상태에서 손을 떼면 새로고침한다.
 {
-  let sy=null,sx=0,armed=false;
+  const PTR_GO=80;
+  let sy=null,sx=0,armed=false,dy=0,dx=0;
   const wrapEl=$("#wrap");
+  const ind=document.createElement("div");
+  ind.id="ptr";ind.innerHTML='<span class="ptr-ic">↓</span><span class="ptr-tx">당겨서 새로고침</span>';
+  wrapEl.appendChild(ind);
+  function showInd(d){
+    const p=Math.min(d,120);
+    ind.style.opacity=Math.min(1,p/40);
+    ind.style.transform=`translate(-50%,${p*0.6-40}px)`;
+    const ready=d>PTR_GO;
+    ind.classList.toggle("ready",ready);
+    ind.querySelector(".ptr-tx").textContent=ready?"놓으면 새로고침":"당겨서 새로고침";
+  }
+  function hideInd(){ind.style.opacity=0;ind.style.transform="translate(-50%,-40px)";ind.classList.remove("ready","spin")}
+  hideInd();
   wrapEl.addEventListener("touchstart",e=>{
-    sy=e.touches[0].clientY;sx=e.touches[0].clientX;
-    armed=$("#pane").scrollTop<=0;
+    sy=e.touches[0].clientY;sx=e.touches[0].clientX;dy=0;dx=0;
+    armed=$("#pane").scrollTop<=0&&!$("#memo").classList.contains("show");
   },{passive:true});
-  wrapEl.addEventListener("touchend",e=>{
+  wrapEl.addEventListener("touchmove",e=>{
+    if(sy===null||!armed)return;
+    dy=e.touches[0].clientY-sy;dx=e.touches[0].clientX-sx;
+    if(dy>10&&Math.abs(dx)<Math.abs(dy))showInd(dy);else hideInd();
+  },{passive:true});
+  function end(){
     if(sy===null)return;
-    const t=e.changedTouches[0];
-    const dy=t.clientY-sy,dx=t.clientX-sx;
     sy=null;
-    if(armed&&dy>80&&Math.abs(dx)<50&&!$("#memo").classList.contains("show")){
-      toast("새로고침하는 중이에요");
+    if(armed&&dy>PTR_GO&&Math.abs(dx)<50){
+      ind.classList.add("spin");ind.querySelector(".ptr-tx").textContent="새로고침하는 중";
       setTimeout(()=>location.reload(),300);
-    }
-  },{passive:true});
+    }else hideInd();
+  }
+  wrapEl.addEventListener("touchend",end,{passive:true});
+  wrapEl.addEventListener("touchcancel",()=>{sy=null;hideInd()},{passive:true});
 }
 
 // ---- 상단 메뉴(제목·버튼 줄) 펼치기/접기 ----
