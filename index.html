@@ -804,7 +804,11 @@ async function applyRange(pid,code){
   const days=dateList(s,e);
   const pr=S.people[pid]||{};
   const over=Object.assign({},pr.over||{});
-  days.forEach(d=>{if(code===null)delete over[d];else over[d]=code});
+  const owner=S.cfg.staff.find(x=>x.id===pid);
+  days.forEach(d=>{
+    if(code===null||(owner&&code===autoCode(owner.team,d)))delete over[d];   // 원래 근무와 같으면 빨간 점 없이
+    else over[d]=code;
+  });
   try{
     await S.db.doc("people/"+pid).set(pdoc(pid,{over}));
     S.people[pid]=Object.assign({},pr,{over});
@@ -821,7 +825,10 @@ async function saveOver(pid,iso,code){
   if(!S.db)return setMsg("저장소에 연결되지 않았어요");
   const pr=S.people[pid]||{};
   const over=Object.assign({},pr.over||{});
-  if(code===null)delete over[iso];else over[iso]=code;
+  // 근무표 원래 근무와 같은 값을 고르면 "직접 바꾼 칸"으로 남기지 않는다 (빨간 점 없음)
+  const owner=S.cfg.staff.find(x=>x.id===pid);
+  const same=code!==null&&owner&&code===autoCode(owner.team,iso);
+  if(code===null||same)delete over[iso];else over[iso]=code;
   try{
     await S.db.doc("people/"+pid).set(pdoc(pid,{over}));
     S.people[pid]=Object.assign({},pr,{over});
