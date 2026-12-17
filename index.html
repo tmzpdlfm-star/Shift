@@ -827,8 +827,9 @@ async function hash(pid,pin){
   const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("roster|"+pid+"|"+pin));
   return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
-function viewMine(){try{return localStorage.getItem("roster-view")==="mine"}catch(e){return false}}
-function setViewMine(v){try{if(v)localStorage.setItem("roster-view","mine");else localStorage.removeItem("roster-view")}catch(e){}}
+// 기본은 "내 조만 보기". "모든 조 보기"를 고른 기기만 전체 표로 연다
+function viewMine(){try{return localStorage.getItem("roster-view")!=="all"}catch(e){return true}}
+function setViewMine(v){try{localStorage.setItem("roster-view",v?"mine":"all")}catch(e){}}
 function visibleStaff(){const me=S.me&&S.cfg.staff.find(x=>x.id===S.me);if(!viewMine()||!me)return S.cfg.staff;return S.cfg.staff.filter(x=>x.team===me.team)}
 function lsGet(){try{return JSON.parse(localStorage.getItem("roster-me")||"null")}catch(e){return null}}
 function lsSet(v){try{if(v)localStorage.setItem("roster-me",JSON.stringify(v));else localStorage.removeItem("roster-me")}catch(e){}}
