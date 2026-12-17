@@ -47,7 +47,7 @@ button.ghost{background:transparent;border:1px solid var(--line)}
 #me{font-size:13px;color:var(--mute);padding:7px 10px;display:flex;gap:6px;align-items:center;flex-wrap:nowrap;white-space:nowrap;overflow-x:auto;scrollbar-width:none}
 #me::-webkit-scrollbar{display:none}
 #hdrHandle{display:flex;justify-content:center;background:var(--land);border-bottom:1px solid var(--line)}
-#hdrHandle button{border:0;background:transparent;font-size:13px;color:var(--mute);padding:1px 22px;line-height:1.2}
+#hdrHandle button{border:0;background:transparent;font-size:13px;color:var(--mute);width:100%;padding:5px 0;line-height:1.2;cursor:pointer}
 body.hdr-hidden header{display:none}
 #me>*{flex-shrink:0}
 #me button{padding:4px 7px;font-size:12px}
@@ -129,7 +129,7 @@ input,select{font:inherit;padding:8px;border:1px solid var(--line);border-radius
 </style>
 </head>
 <body>
-<div id="hdrHandle"><button id="hdrToggle" aria-label="메뉴 펼치기/접기">▼</button></div>
+<div id="hdrHandle"><button id="hdrToggle" aria-label="메뉴 펼치기/접기">▲</button></div>
 <header>
   <div class="hrow"><div id="title">교대 근무표</div><button id="guide" class="ghost">사용법</button><button id="settings" class="ghost">설정</button></div>
   <div class="hrow"><div class="nav"><button id="prev">◀</button><div id="mon"></div><button id="next">▶</button></div><button id="today" class="ghost">오늘</button><button id="memoBtn" class="ghost">개인 일정</button></div>
