@@ -206,6 +206,8 @@ function pdoc(pid,fields){
 }
 function dispName(p){const pr=S.people[p.id];return (pr&&pr.name)||p.name}
 function codeOf(p,iso){const pr=S.people[p.id];const ov=pr&&pr.over&&pr.over[iso];return ov||autoCode(p.team,iso)}
+// 직접 바꾼 칸인지 (저장된 값이 원래 근무와 같으면 바꾼 칸으로 보지 않는다 → 빨간 점 없음)
+function isManual(p,iso){const pr=S.people[p.id];const ov=pr&&pr.over&&pr.over[iso];return !!ov&&ov!==autoCode(p.team,iso)}
 function isSel(pid,iso){return S.sel&&S.sel.pid===pid&&S.sel.iso===iso}
 
 function buildTable(y,m){
@@ -230,7 +232,7 @@ function buildTable(y,m){
       const c=codeOf(p,iso);const def=CODES[c];
       const bg=def?def.bg:"#eeeeee",fg=def?def.fg:"#555";
       const label=def?c:esc(c.slice(0,3));
-      const manual=!!(S.people[p.id]&&S.people[p.id].over&&S.people[p.id].over[iso]);
+      const manual=isManual(p,iso);
       const cls=["c",iso===S.today?"tday":"",isSel(p.id,iso)?"sel":"",mine?"mine":"",def?"":"free"].filter(Boolean).join(" ");
       h+=`<td class="${cls}" data-pid="${p.id}" data-iso="${iso}" style="background:${bg};color:${fg}">${label}${manual?'<span class="dot"></span>':""}</td>`;
     });
@@ -752,7 +754,7 @@ let tt;function toast(t){const el=$("#toast");el.textContent=t;el.classList.add(
 function openEdit(pid,iso){
   if(!S.synced[pid])return toast("불러오는 중이에요. 잠시 후 다시 눌러 주세요");
   const p=S.cfg.staff.find(x=>x.id===pid);const pr=S.people[pid]||{};
-  const manual=!!(pr.over&&pr.over[iso]);
+  const manual=isManual(p,iso);
   let b=`<h3>${+iso.slice(5,7)}월 ${+iso.slice(8)}일 · ${esc(dispName(p))}</h3><div class="note">현재: <b>${esc(codeOf(p,iso))}</b> ${manual?"(직접 바꾼 칸)":"(근무표대로)"}</div><div class="codes" style="margin-top:10px">`;
   PICK.forEach(c=>{const d=CODES[c];b+=`<button data-code="${c}" style="background:${d.bg};color:${d.fg}">${c}<br><small>${d.n}</small></button>`});
   b+=`</div><div class="row"><input id="free" maxlength="12" placeholder="직접 입력 (예: 외출 2시간)"><button id="freeok" class="pri">입력</button></div>
