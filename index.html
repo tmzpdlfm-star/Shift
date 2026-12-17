@@ -242,8 +242,8 @@ function buildTable(y,m){
 function chipLabel(c){return (CODES[c]&&!"ABC휴".includes(c))?esc(CODES[c].n):esc(c)}
 function buildView(y,m){return viewMine()&&S.me?buildCalendar(y,m):buildTable(y,m)}
 // 모든 조 보기: 화면 높이에 맞춰 줄 높이를 정해서, 세로 스크롤 없이 한눈에 보이게 한다
-function fitTable(){
-  const pane=$("#pane");const t=pane.querySelector("table");
+function fitTable(el){
+  const pane=el||$("#pane");const t=pane.querySelector("table");
   if(!t){pane.style.removeProperty("--rowh");return}
   const n=t.querySelectorAll("tbody tr").length;if(!n)return;
   const head=(t.querySelector("thead tr")||{offsetHeight:44}).offsetHeight;
@@ -635,7 +635,10 @@ function makeNb(k){
   nb.innerHTML=buildView(t.getFullYear(),t.getMonth()+1);
   $("#wrap").appendChild(nb);
   nb.style.transform=`translateX(${k*$("#wrap").clientWidth}px)`;
+  // 옆 달도 지금 달과 똑같은 줄 높이·위치로 보이게 맞춘다
+  fitTable(nb);
   nb.scrollLeft=todayScroll(nb);
+  nb.scrollTop=$("#pane").scrollTop;   // 세로 위치도 지금 달과 같게
   return nb;
 }
 function commitMonth(k,nb){
@@ -648,8 +651,10 @@ function commitMonth(k,nb){
   nb.style.transform="translateX(0px)";
   setTimeout(()=>{
     pane.style.transition="";pane.style.transform="";
-    nb.remove();
+    const top=nb.scrollTop,left=nb.scrollLeft;
     moveMonth(k);
+    $("#pane").scrollTop=top;$("#pane").scrollLeft=left;   // 미리보기와 같은 위치 그대로 이어서 보여준다
+    nb.remove();
     toast(S.y+"년 "+S.m+"월");
     animating=false;
   },210);
