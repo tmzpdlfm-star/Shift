@@ -317,7 +317,19 @@ $("#today").onclick=()=>{
   S.today=todayIso();
   render();
 };
-$("#settings").onclick=()=>openSettings();
+$("#settings").onclick=()=>openSettingsMenu();
+
+// 설정 메뉴: 관리자설정(비밀번호 입력) 또는 내 이름 선택
+function openSettingsMenu(){
+  sheet(`<h3>설정</h3>
+  <div class="row" style="margin-top:10px"><button id="mAdmin" class="pri" style="flex:1">관리자설정</button><button id="mPick" class="ghost" style="flex:1">내 이름 선택</button></div>
+  <div class="row"><button id="mClose" class="ghost" style="flex:1">닫기</button></div>`,e=>{
+    const x=e.target.closest("button");if(!x)return;
+    if(x.id==="mAdmin")return openSettings();
+    if(x.id==="mPick"){lsSet(null);S.me=null;ADMIN_OK=false;closeSheet();render();pickMe();return}
+    if(x.id==="mClose")closeSheet();
+  });
+}
 
 // ---- 사용법 안내 (처음 열었을 때 한 번 보여주고, 상단 '사용법' 버튼으로 다시 볼 수 있다) ----
 function showGuide(){
@@ -776,13 +788,12 @@ let ADMIN_OK=false;
 function openSettings(){
   if(ADMIN_OK)return openSettingsNow();
   if(!S.cfg.adminHash)return askAdminFirst();
-  sheet(`<h3>관리자 확인</h3><div class="note">설정은 관리자 비밀번호를 입력해야 열 수 있어요.</div>
+  sheet(`<h3>관리자설정</h3><div class="note">관리자 비밀번호를 입력하면 설정을 바꿀 수 있어요.</div>
   <div class="row"><input id="apw" type="password"><button id="aok" class="pri">확인</button></div>
   <div class="msg" id="smsg"></div>
-  <div class="row"><button id="sLogout" class="ghost" style="flex:1">다른 사람으로</button><button id="closeS" class="ghost" style="flex:1">닫기</button></div>`,async e=>{
+  <button id="closeS" class="ghost">닫기</button>`,async e=>{
     const x=e.target.closest("button");if(!x)return;
     if(x.id==="closeS")return closeSheet();
-    if(x.id==="sLogout"){lsSet(null);S.me=null;closeSheet();render();pickMe();return}
     if(x.id!=="aok")return;
     const h=await hashAdmin($("#apw").value);
     if(h!==S.cfg.adminHash)return setMsg("관리자 비밀번호가 맞지 않아요");
@@ -828,7 +839,7 @@ function drawSettings(){
   DRAFT.staff.forEach((p,i)=>{
     b+=`<div class="row"><select data-team="${i}" style="flex:0 0 84px">${TEAMS.map(t=>`<option${t===p.team?" selected":""}>${t}</option>`).join("")}</select><input data-name="${i}" value="${esc(p.name)}"><button data-reset="${p.id}" class="ghost">비번 초기화</button></div>`;
   });
-  b+=`<div class="row"><button id="s_save" class="pri" style="flex:1">저장</button><button id="s_close" class="ghost" style="flex:1">닫기</button></div><div class="row"><button id="sLogout" class="ghost" style="flex:1">다른 사람으로</button></div><div class="msg" id="smsg"></div>`;
+  b+=`<div class="row"><button id="s_save" class="pri" style="flex:1">저장</button><button id="s_close" class="ghost" style="flex:1">닫기</button></div><div class="msg" id="smsg"></div>`;
   sheet(b,settingsClick);
 }
 function readSettingsInputs(){
@@ -843,7 +854,6 @@ async function settingsClick(e){
   const b=e.target.closest("button");if(!b)return;
   if(b.id==="s_close")return closeSheet();
   if(b.id==="s_save")return saveSettings();
-  if(b.id==="sLogout"){lsSet(null);S.me=null;ADMIN_OK=false;closeSheet();render();pickMe();return}
   if(b.dataset.hadd){
     const d=$("#h_date").value,n=$("#h_name").value.trim();
     readSettingsInputs();
