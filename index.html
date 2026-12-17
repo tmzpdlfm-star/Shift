@@ -326,7 +326,8 @@ function openSettingsMenu(){
   <div class="row"><button id="mClose" class="ghost" style="flex:1">닫기</button></div>`,e=>{
     const x=e.target.closest("button");if(!x)return;
     if(x.id==="mAdmin")return openSettings();
-    if(x.id==="mPick"){lsSet(null);S.me=null;ADMIN_OK=false;closeSheet();render();pickMe();return}
+    // 기존 로그인은 새 이름을 실제로 로그인할 때까지 유지한다 (그냥 닫으면 그대로)
+    if(x.id==="mPick"){closeSheet();pickMe();return}
     if(x.id==="mClose")closeSheet();
   });
 }
@@ -733,7 +734,7 @@ function tryAuto(){
   if(pr.pin&&pr.pin===o.h)S.me=o.pid;
   else lsSet(null);
 }
-function login(pid,h){S.me=pid;lsSet({pid,h});closeSheet();render();toast("로그인했어요")}
+function login(pid,h){S.me=pid;lsSet({pid,h});ADMIN_OK=false;closeSheet();render();toast("로그인했어요")}
 
 function pickMe(){
   let b='<h3>내 이름 고르기</h3><div class="note">이름을 고르고 비밀번호를 입력하면, 이 기기에서는 다음부터 자동으로 들어옵니다.</div><div class="codes" style="grid-template-columns:repeat(2,1fr);margin-top:10px">';
