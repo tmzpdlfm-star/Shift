@@ -592,14 +592,65 @@ function openEdit(pid,iso){
   let b=`<h3>${+iso.slice(5,7)}월 ${+iso.slice(8)}일 · ${esc(dispName(p))}</h3><div class="note">현재: <b>${esc(codeOf(p,iso))}</b> ${manual?"(직접 바꾼 칸)":"(근무표대로)"}</div><div class="codes" style="margin-top:10px">`;
   PICK.forEach(c=>{const d=CODES[c];b+=`<button data-code="${c}" style="background:${d.bg};color:${d.fg}">${c}<br><small>${d.n}</small></button>`});
   b+=`</div><div class="row"><input id="free" maxlength="12" placeholder="직접 입력 (예: 외출 2시간)"><button id="freeok" class="pri">입력</button></div>
+  <div class="row"><button id="range" class="ghost" style="flex:1">여러 날 한번에 바꾸기</button></div>
   <div class="row"><button id="auto" class="ghost" style="flex:1">근무표대로 되돌리기</button><button id="closeS" class="ghost" style="flex:1">닫기</button></div><div class="msg" id="smsg"></div>`;
   sheet(b,async e=>{
     const x=e.target.closest("button");if(!x)return;
     if(x.dataset.code)return saveOver(pid,iso,x.dataset.code);
     if(x.id==="freeok"){const v=$("#free").value.trim();if(!v)return setMsg("입력할 내용을 적어 주세요");return saveOver(pid,iso,v)}
+    if(x.id==="range")return openRange(pid,iso);
     if(x.id==="auto")return saveOver(pid,iso,null);
     if(x.id==="closeS")closeSheet();
   });
+}
+
+// ---- 여러 날 한번에 바꾸기 (기간 지정) ----
+const RANGE_MAX=62;
+function dayCount(s,e){return Math.round((new Date(e+"T00:00:00Z")-new Date(s+"T00:00:00Z"))/86400000)+1}
+function dateList(s,e){
+  const out=[];const d=new Date(s+"T00:00:00Z");const end=new Date(e+"T00:00:00Z");
+  while(d<=end){out.push(d.toISOString().slice(0,10));d.setUTCDate(d.getUTCDate()+1)}
+  return out;
+}
+function openRange(pid,iso){
+  if(!S.synced[pid])return toast("불러오는 중이에요. 잠시 후 다시 눌러 주세요");
+  const p=S.cfg.staff.find(x=>x.id===pid);
+  let b=`<h3>여러 날 한번에 바꾸기 · ${esc(dispName(p))}</h3>
+  <div class="note">시작일과 끝일을 고른 뒤 근태를 누르면 그 기간이 한 번에 바뀝니다. 한 번에 최대 ${RANGE_MAX}일까지 지정할 수 있어요.</div>
+  <div class="row" style="margin-top:10px"><input type="date" id="rs" value="${iso}" style="flex:1"> ~ <input type="date" id="re" value="${iso}" style="flex:1"></div>
+  <div class="codes" style="margin-top:10px">`;
+  PICK.forEach(c=>{const d=CODES[c];b+=`<button data-code="${c}" style="background:${d.bg};color:${d.fg}">${c}<br><small>${d.n}</small></button>`});
+  b+=`</div><div class="row"><input id="rfree" maxlength="12" placeholder="직접 입력 (예: 연차)"><button id="rfreeok" class="pri">입력</button></div>
+  <div class="row"><button id="rauto" class="ghost" style="flex:1">기간 근무표대로 되돌리기</button><button id="rclose" class="ghost" style="flex:1">닫기</button></div><div class="msg" id="smsg"></div>`;
+  sheet(b,async e=>{
+    const x=e.target.closest("button");if(!x)return;
+    if(x.dataset.code)return applyRange(pid,x.dataset.code);
+    if(x.id==="rfreeok"){const v=$("#rfree").value.trim();if(!v)return setMsg("입력할 내용을 적어 주세요");return applyRange(pid,v)}
+    if(x.id==="rauto")return applyRange(pid,null);
+    if(x.id==="rclose")closeSheet();
+  });
+}
+
+async function applyRange(pid,code){
+  const s=$("#rs").value,e=$("#re").value;
+  if(!s||!e)return setMsg("시작일과 끝일을 골라 주세요");
+  if(s>e)return setMsg("끝일이 시작일보다 앞이에요");
+  if(dayCount(s,e)>RANGE_MAX)return setMsg(`한 번에 ${RANGE_MAX}일까지만 지정할 수 있어요`);
+  if(!S.db)return setMsg("저장소에 연결되지 않았어요");
+  const days=dateList(s,e);
+  const pr=S.people[pid]||{};
+  const over=Object.assign({},pr.over||{});
+  days.forEach(d=>{if(code===null)delete over[d];else over[d]=code});
+  try{
+    await S.db.doc("people/"+pid).set(pdoc(pid,{over}));
+    S.people[pid]=Object.assign({},pr,{over});
+    // 기록은 기간당 한 건만 남긴다 (날짜마다 쓰면 알림이 여러 번 간다)
+    const who=S.cfg.staff.find(x=>x.id===pid);
+    const by=S.cfg.staff.find(x=>x.id===S.me);
+    if(who)S.db.collection("changes").add({pid,team:who.team,name:dispName(who),iso:s,to:e,code:code||"",by:by?dispName(by):"",at:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+    closeSheet();render();
+    toast(code===null?`${days.length}일을 근무표대로 되돌렸어요`:`${days.length}일을 바꿨어요`);
+  }catch(err){setMsg("저장하지 못했어요. 편집 권한이 있는지 확인해 주세요.")}
 }
 
 async function saveOver(pid,iso,code){
