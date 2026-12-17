@@ -113,7 +113,7 @@ input,select{font:inherit;padding:8px;border:1px solid var(--line);border-radius
   <div id="title">교대 근무표</div>
   <button id="guide" class="ghost">사용법</button>
   <button id="prev">◀</button><div id="mon"></div><button id="next">▶</button>
-  <button id="today" class="ghost">이번 달</button>
+  <button id="today" class="ghost">오늘</button>
   <button id="memoBtn" class="ghost">개인 일정</button>
   <button id="settings" class="ghost">설정</button>
 </header>
@@ -304,7 +304,13 @@ $("#me").addEventListener("click",e=>{
 });
 $("#prev").onclick=()=>moveMonth(-1);
 $("#next").onclick=()=>moveMonth(1);
-$("#today").onclick=()=>{const n=new Date();S.y=n.getFullYear();S.m=n.getMonth()+1;render()};
+$("#today").onclick=()=>{
+  // 오늘 날짜로 이동하고, 강조(선택) 표시도 오늘로 옮긴다
+  const n=new Date();S.y=n.getFullYear();S.m=n.getMonth()+1;
+  S.sel={pid:S.sel?S.sel.pid:null,iso:todayIso()};
+  S.today=todayIso();
+  render();
+};
 $("#settings").onclick=()=>openSettings();
 
 // ---- 사용법 안내 (처음 열었을 때 한 번 보여주고, 상단 '사용법' 버튼으로 다시 볼 수 있다) ----
