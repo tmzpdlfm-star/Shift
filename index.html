@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>교대 근무표</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#f6f7f8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="근무표">
+<script>if("serviceWorker" in navigator){navigator.serviceWorker.register("sw.js")}</script>
+<meta name="claude:search" content="교대근무 월간 근무표 웹앱. 조원이 각자 휴대폰에서 본인 근태(오전, 오후, 야간, 휴무, 연차 등)를 고치면 모두의 화면에 함께 반영된다. 이름별 비밀번호, 관리자 설정, 공휴일 표시를 지원한다. Shift roster and duty schedule for phones.">
+<style>
+:root{--ink:#1f2a33;--mute:#7a8691;--line:#d9dee3;--land:#f6f7f8;--red:#c4122f;--blue:#1b5fc1;--pick:#2f6fd6;--pickline:#1f4fa0;--brown:#b5651d;--cell:38px}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:-apple-system,"Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:var(--ink);background:#fff}
+body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+header{display:flex;align-items:center;gap:6px;padding:10px 10px;background:var(--land);border-bottom:1px solid var(--line);flex-wrap:wrap}
+#title{font-size:16px;font-weight:700;flex:1;min-width:110px}
+header button{padding:7px 8px}
+.memo-ov{position:fixed;inset:0;background:#fff;z-index:15;display:none;flex-direction:column}
+.memo-ov.show{display:flex}
+.memo-hd{display:flex;align-items:center;gap:6px;padding:10px;border-bottom:1px solid var(--line)}
+.memo-hd b{flex:1;text-align:center;font-size:16px}
+.memo-grid{flex:1;overflow:auto;display:grid;grid-template-columns:repeat(7,1fr);align-content:start}
+.memo-cell{min-height:84px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:4px;cursor:pointer;font-size:12px;overflow:hidden}
+.memo-cell.blank{background:#f6f7f8;cursor:default}
+.memo-cell.today{background:#fdf3e7}
+.memo-cell .dn{font-size:13px;font-weight:700}
+.memo-cell .mt{margin-top:2px;white-space:pre-wrap;word-break:break-all;max-height:56px;overflow:hidden;color:#1f2a33}
+#mon{font-weight:700;min-width:96px;text-align:center}
+button{font:inherit;border:0;border-radius:8px;padding:7px 10px;background:#e8ecef;color:var(--ink);cursor:pointer}
+button.pri{background:var(--pick);color:#fff}
+button.ghost{background:transparent;border:1px solid var(--line)}
+#me{font-size:13px;color:var(--mute);padding:7px 12px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#me b{color:var(--ink)}
+#me i{font-style:normal;font-size:11px;background:#e8f0fb;color:var(--blue);border-radius:4px;padding:0 4px}
+.wrap{flex:1;position:relative;min-height:0;overflow:hidden}
+.pane{position:absolute;left:0;top:0;width:100%;height:100%;overflow:auto;-webkit-overflow-scrolling:touch;background:#fff}
+table{border-collapse:separate;border-spacing:0}
+th,td{border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:0;min-width:var(--cell);width:var(--cell);height:34px;text-align:center;font-size:13px;background:#fff}
+td{position:relative}
+thead th{position:sticky;top:0;z-index:3;height:44px}
+.nm{position:sticky;left:0;z-index:2;background:#fff;width:96px;min-width:96px;text-align:left;padding:2px 6px;font-weight:600;font-size:12px;line-height:1.25;white-space:nowrap;cursor:pointer}
+thead .nm{z-index:4;cursor:default;font-size:12px}
+.nm small{display:block;font-size:10px;color:var(--mute);font-weight:400}
+.nm i{font-style:normal;font-size:10px;background:#e8f0fb;color:var(--blue);border-radius:4px;padding:0 3px;margin-left:2px}
+tr.grp th,tr.grp td{border-top:2px solid var(--ink)}
+tr.myteam th.nm{background:#e8f0fb;box-shadow:inset 4px 0 var(--blue)}
+tr.myteam th.nm small{color:var(--blue);font-weight:700}
+tr.myteam td{background-image:linear-gradient(rgba(47,111,214,.14),rgba(47,111,214,.14))!important}
+.dh{cursor:pointer}
+.dh div{font-size:14px;font-weight:700}
+.dh small{font-size:10px;color:var(--mute)}
+.dh.sun,.dh.hol{color:var(--red)}
+.dh.sat{color:var(--blue)}
+.dh.today{background:var(--brown);color:#fff}
+.dh.today small{color:#fff}
+.dh.pick,.nm.pick{background:var(--pick)!important;color:#fff}
+.dh.pick small,.nm.pick small,.nm.pick i{color:#fff}
+.nm.pick i{background:rgba(255,255,255,.25)}
+td.tday{box-shadow:inset 2px 0 var(--brown),inset -2px 0 var(--brown)}
+td.sel{outline:3px solid var(--pickline);outline-offset:-3px;z-index:1}
+td.mine{cursor:pointer}
+td.free{color:#555}
+.calwrap{padding-bottom:12px}
+.calg{display:grid;grid-template-columns:repeat(7,1fr)}
+.calh{text-align:center;font-size:12px;font-weight:600;padding:6px 0;color:var(--mute);border-bottom:1px solid var(--line)}
+.cd{min-height:72px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);padding:3px 3px;cursor:pointer;background:#fff;overflow:hidden}
+.cd.blank{cursor:default;background:#f6f7f8}
+.cd{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+.cd .dn{font-size:13px;font-weight:700}
+.cd .bc{display:inline-block;font-size:10px;font-weight:700;padding:0 4px;border-radius:4px;margin-left:2px;border:1px solid var(--line);vertical-align:middle}
+.cd.sun .dn,.cd.hol .dn{color:var(--red)}
+.cd.sat .dn{color:var(--blue)}
+.cd.today{background:#fdf3e7}
+.cd.pick{box-shadow:inset 0 0 0 2px var(--pick)}
+.cd .hn{font-size:9px;color:var(--red);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.calp{margin:12px 10px 0;border-top:2px solid var(--ink);padding-top:10px}
+.calt{font-size:15px;font-weight:700;margin-bottom:4px}
+.calt .hn{font-size:12px;margin-left:6px}
+.crow{display:flex;justify-content:space-between;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
+.crow i{font-style:normal;font-size:10px;background:#e8f0fb;color:var(--blue);border-radius:4px;padding:0 3px;margin-left:2px}
+.mt{display:flex;flex-wrap:wrap;gap:2px;margin-top:3px}
+.mm{font-size:12px;font-weight:700;padding:1px 4px;border-radius:4px;line-height:18px;border:1px solid transparent;white-space:normal;word-break:keep-all;max-width:100%}
+.mm.me{border-color:var(--ink)}
+.chip{min-width:34px;text-align:center;border-radius:6px;font-weight:700;padding:3px 6px}
+.dot{position:absolute;right:2px;top:2px;width:6px;height:6px;border-radius:50%;background:#d6336c}
+.legend{font-size:11px;color:var(--mute);padding:6px 12px;border-top:1px solid var(--line);line-height:1.5}
+.sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom));max-height:85vh;overflow:auto;display:none;z-index:21;box-shadow:0 -4px 20px rgba(0,0,0,.15)}
+.sheet.show,.sheet-bg.show{display:block}
+.sheet h3{margin:0 0 8px;font-size:16px}
+.codes{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.codes button{padding:12px 6px;font-weight:600}
+.codes small{font-weight:400;font-size:11px}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0}
+input,select{font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;min-width:0;flex:1}
+.msg{font-size:13px;color:#b42318;margin:6px 0;min-height:18px}
+.note{font-size:12px;color:var(--mute);line-height:1.5}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#333;color:#fff;padding:9px 14px;border-radius:8px;font-size:13px;display:none;z-index:30;max-width:90vw}
+#toast.show{display:block}
+</style>
+</head>
+<body>
+<header>
+  <div id="title">교대 근무표</div>
+  <button id="guide" class="ghost">사용법</button>
+  <button id="prev">◀</button><div id="mon"></div><button id="next">▶</button>
+  <button id="today" class="ghost">이번 달</button>
+  <button id="memoBtn" class="ghost">개인 일정</button>
+  <button id="settings" class="ghost">설정</button>
+</header>
+<div id="me"></div>
+<div class="wrap" id="wrap"><div class="pane" id="pane"></div></div>
+<div class="legend">칸을 누르면 그 날짜와 이름이 파랗게 표시됩니다. 내 칸을 누르면 근태를 고칠 수 있어요. 칸 오른쪽 위 점은 직접 바꾼 칸입니다.</div>
+<div id="memo" class="memo-ov">
+  <div class="memo-hd">
+    <button id="mClose" class="ghost">닫기</button>
+    <button id="mPrev" class="ghost">◀</button>
+    <b id="mTitle"></b>
+    <button id="mNext" class="ghost">▶</button>
+  </div>
+  <div id="mGrid" class="memo-grid"></div>
+  <div class="legend">개인 일정은 이 기기에만 저장되고 다른 사람에게 공유되지 않아요.</div>
+</div>
+<div id="bg" class="sheet-bg"></div>
+<div id="sheet" class="sheet"></div>
+<div id="toast"></div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
+<script>
+// ★ 아래 값을 Firebase 콘솔의 웹 앱 설정 값으로 바꾸세요 (설정 방법은 안내 참고)
+const FIREBASE_CONFIG={apiKey:"AIzaSyDUmoh1pGfeHU3xfN04FaQvRXi_7iWsybo",authDomain:"shift-a3291.firebaseapp.com",projectId:"shift-a3291",storageBucket:"shift-a3291.firebasestorage.app",messagingSenderId:"709322919185",appId:"1:709322919185:web:4d862144a44318226b10b0"};
+const CODES={A:{bg:"#ffffff",fg:"#1f2a33",n:"오전"},B:{bg:"#ffffff",fg:"#1f2a33",n:"오후"},C:{bg:"#ffffff",fg:"#1f2a33",n:"야간"},
+ "휴":{bg:"#ffffff",fg:"#d0192b",n:"휴무"},"연":{bg:"#ffe2bf",fg:"#1f2a33",n:"연차"},"반":{bg:"#fff0dc",fg:"#1f2a33",n:"반차"},
+ "병":{bg:"#ffd6e4",fg:"#1f2a33",n:"병가"},"교":{bg:"#fff3b8",fg:"#1f2a33",n:"교육"},"출":{bg:"#fff3b8",fg:"#1f2a33",n:"출장"},"결":{bg:"#ffd3d3",fg:"#1f2a33",n:"결근"}};
+const PICK=["A","B","C","휴","연","반","병","교","출","결"];
+const PAT="AAAAAA휴휴BBBBBB휴휴CCCCCC휴휴".split("");
+const WD=["일","월","화","수","목","금","토"];
+const TEAMS=["1조","2조","3조","4조"];
+const DEFAULT_BASE="2026-11-23";  // 1조가 A 1일째인 날
+const HOL_BUILTIN={"2026-01-01": "신정", "2026-02-16": "설날 연휴", "2026-02-17": "설날", "2026-02-18": "설날 연휴", "2026-03-01": "삼일절", "2026-03-02": "대체공휴일(삼일절)", "2026-05-01": "노동절", "2026-05-05": "어린이날", "2026-05-24": "부처님오신날", "2026-05-25": "대체공휴일(부처님오신날)", "2026-06-03": "전국동시지방선거", "2026-06-06": "현충일", "2026-07-17": "제헌절", "2026-08-15": "광복절", "2026-08-17": "대체공휴일(광복절)", "2026-09-24": "추석 연휴", "2026-09-25": "추석", "2026-09-26": "추석 연휴", "2026-10-03": "개천절", "2026-10-05": "대체공휴일(개천절)", "2026-10-09": "한글날", "2026-12-25": "크리스마스", "2027-01-01": "신정", "2027-02-06": "설날 연휴", "2027-02-07": "설날", "2027-02-08": "설날 연휴", "2027-02-09": "대체공휴일(설날)", "2027-03-01": "삼일절", "2027-05-01": "노동절", "2027-05-03": "대체공휴일(노동절)", "2027-05-05": "어린이날", "2027-05-13": "부처님오신날", "2027-06-06": "현충일", "2027-07-17": "제헌절", "2027-07-19": "대체공휴일(제헌절)", "2027-08-15": "광복절", "2027-08-16": "대체공휴일(광복절)", "2027-09-14": "추석 연휴", "2027-09-15": "추석", "2027-09-16": "추석 연휴", "2027-10-03": "개천절", "2027-10-04": "대체공휴일(개천절)", "2027-10-09": "한글날", "2027-10-11": "대체공휴일(한글날)", "2027-12-25": "크리스마스", "2027-12-27": "대체공휴일(크리스마스)", "2028-01-01": "신정", "2028-01-26": "설날 연휴", "2028-01-27": "설날", "2028-01-28": "설날 연휴", "2028-03-01": "삼일절", "2028-04-12": "국회의원선거", "2028-05-01": "노동절", "2028-05-02": "부처님오신날", "2028-05-05": "어린이날", "2028-06-06": "현충일", "2028-07-17": "제헌절", "2028-08-15": "광복절", "2028-10-02": "추석 연휴", "2028-10-03": "추석·개천절", "2028-10-04": "추석 연휴", "2028-10-05": "대체공휴일(개천절)", "2028-10-09": "한글날", "2028-12-25": "크리스마스", "2029-01-01": "신정", "2029-02-12": "설날 연휴", "2029-02-13": "설날", "2029-02-14": "설날 연휴", "2029-03-01": "삼일절", "2029-05-01": "노동절", "2029-05-05": "어린이날", "2029-05-07": "대체공휴일(어린이날)", "2029-05-20": "부처님오신날", "2029-05-21": "대체공휴일(부처님오신날)", "2029-06-06": "현충일", "2029-07-17": "제헌절", "2029-08-15": "광복절", "2029-09-21": "추석 연휴", "2029-09-22": "추석", "2029-09-23": "추석 연휴", "2029-09-24": "대체공휴일(추석)", "2029-10-03": "개천절", "2029-10-09": "한글날", "2029-12-25": "크리스마스", "2030-01-01": "신정", "2030-02-02": "설날 연휴", "2030-02-03": "설날", "2030-02-04": "설날 연휴", "2030-02-05": "대체공휴일(설날)", "2030-03-01": "삼일절", "2030-05-01": "노동절", "2030-05-05": "어린이날", "2030-05-06": "대체공휴일(어린이날)", "2030-05-09": "부처님오신날", "2030-06-06": "현충일", "2030-07-17": "제헌절", "2030-08-15": "광복절", "2030-09-11": "추석 연휴", "2030-09-12": "추석", "2030-09-13": "추석 연휴", "2030-10-03": "개천절", "2030-10-09": "한글날", "2030-12-25": "크리스마스"};
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pad=n=>String(n).padStart(2,"0");
+const ms=iso=>{const[y,m,d]=iso.split("-").map(Number);return Date.UTC(y,m-1,d)};
+function todayIso(){const n=new Date();return n.getFullYear()+"-"+pad(n.getMonth()+1)+"-"+pad(n.getDate())}
+function defaultStaff(){const out=[];TEAMS.forEach((t,ti)=>{for(let i=1;i<=5;i++)out.push({id:"s"+(ti*5+i),team:t,name:(ti+1)+"조 "+i+"번"})});return out}
+function defaultCfg(){return{title:"교대 근무표",base:DEFAULT_BASE,staff:defaultStaff(),hol_add:{},hol_del:[]}}
+
+const S={cfg:defaultCfg(),people:{},synced:{},me:null,sel:null,db:null,today:todayIso()};
+{const n=new Date();S.y=n.getFullYear();S.m=n.getMonth()+1}
+
+function holidayName(iso){
+  if((S.cfg.hol_del||[]).includes(iso))return "";
+  return (S.cfg.hol_add&&S.cfg.hol_add[iso])||HOL_BUILTIN[iso]||"";
+}
+function autoCode(team,iso){
+  const k=parseInt(team,10)-1;
+  const n=Math.round((ms(iso)-ms(S.cfg.base||DEFAULT_BASE))/86400000);
+  return PAT[(((n+k*6)%24)+24)%24];
+}
+const VAPID_KEY="BCldfnoSJwBaShEegZOSzcLNBlZZEsNxGv8PG0kn51YOumlQeaBVM-eQ9CQsAvTJ7ARgZW5oVgon5VSBYRbdIuA";
+function pdoc(pid,fields){
+  const pr=S.people[pid]||{};
+  const o={pin:pr.pin||null,over:pr.over||{}};
+  if(pr.name)o.name=pr.name;
+  if(pr.notify!==undefined)o.notify=pr.notify;
+  if(pr.tok)o.tok=pr.tok;
+  return Object.assign(o,fields);
+}
+function dispName(p){const pr=S.people[p.id];return (pr&&pr.name)||p.name}
+function codeOf(p,iso){const pr=S.people[p.id];const ov=pr&&pr.over&&pr.over[iso];return ov||autoCode(p.team,iso)}
+function isSel(pid,iso){return S.sel&&S.sel.pid===pid&&S.sel.iso===iso}
+
+function buildTable(y,m){
+  const nd=new Date(Date.UTC(y,m,0)).getUTCDate();
+  const days=[];for(let d=1;d<=nd;d++)days.push(y+"-"+pad(m)+"-"+pad(d));
+  let h='<table><thead><tr><th class="nm">조 · 이름</th>';
+  days.forEach(iso=>{
+    const wd=new Date(ms(iso)).getUTCDay();const hol=holidayName(iso);
+    const cls=["dh",(wd===0||hol)?"sun":"",wd===6?"sat":"",hol?"hol":"",iso===S.today?"today":"",S.sel&&S.sel.iso===iso?"pick":""].filter(Boolean).join(" ");
+    h+=`<th class="${cls}" data-iso="${iso}" title="${esc(hol)}"><div>${+iso.slice(8)}</div><small>${WD[wd]}</small></th>`;
+  });
+  h+='</tr></thead><tbody>';
+  let prev=null;
+  visibleStaff().forEach(p=>{
+    const grp=p.team!==prev?"grp":"";prev=p.team;
+    const mine=S.me===p.id;
+    const myTeam=S.me&&S.cfg.staff.find(x=>x.id===S.me);
+    const sameTeam=myTeam&&myTeam.team===p.team?" myteam":"";
+    const pick=S.sel&&S.sel.pid===p.id;
+    h+=`<tr class="${grp}${sameTeam}"><th class="nm${pick?" pick":""}" data-name="${p.id}"><small>${esc(p.team)}</small>${esc(dispName(p))}${mine?' <i>나</i>':""}</th>`;
+    days.forEach(iso=>{
+      const c=codeOf(p,iso);const def=CODES[c];
+      const bg=def?def.bg:"#eeeeee",fg=def?def.fg:"#555";
+      const label=def?c:esc(c.slice(0,3));
+      const manual=!!(S.people[p.id]&&S.people[p.id].over&&S.people[p.id].over[iso]);
+      const cls=["c",iso===S.today?"tday":"",isSel(p.id,iso)?"sel":"",mine?"mine":"",def?"":"free"].filter(Boolean).join(" ");
+      h+=`<td class="${cls}" data-pid="${p.id}" data-iso="${iso}" style="background:${bg};color:${fg}">${label}${manual?'<span class="dot"></span>':""}</td>`;
+    });
+    h+='</tr>';
+  });
+  return h+'</tbody></table>';
+}
+// 달력 칩 표시: A/B/C/휴는 글자 그대로, 나머지 기본 근태는 이름(연차, 반차 등)으로, 직접 입력은 그대로
+function chipLabel(c){return (CODES[c]&&!"ABC휴".includes(c))?esc(CODES[c].n):esc(c)}
+function buildView(y,m){return viewMine()&&S.me?buildCalendar(y,m):buildTable(y,m)}
+function buildCalendar(y,m){
+  const nd=new Date(Date.UTC(y,m,0)).getUTCDate();
+  const lead=new Date(Date.UTC(y,m-1,1)).getUTCDay();
+  const me=S.cfg.staff.find(x=>x.id===S.me);
+  const mates=S.cfg.staff.filter(x=>me&&x.team===me.team);
+  const selIso=(S.sel&&S.sel.iso)||S.today;
+  let h='<div class="calwrap"><div class="calg">';
+  WD.forEach(w=>{h+=`<div class="calh">${w}</div>`});
+  for(let i=0;i<lead;i++)h+='<div class="cd blank"></div>';
+  for(let d=1;d<=nd;d++){
+    const iso=y+"-"+pad(m)+"-"+pad(d);
+    const wd=new Date(ms(iso)).getUTCDay();const hol=holidayName(iso);
+    const c=me?codeOf(me,iso):"";const def=CODES[c];
+    const bg=def?def.bg:"#eeeeee",fg=def?def.fg:"#555";
+    const label=def?chipLabel(c):esc(c.slice(0,3));
+    const cls=["cd",(wd===0||hol)?"sun":"",wd===6?"sat":"",iso===S.today?"today":"",iso===selIso?"pick":""].filter(Boolean).join(" ");
+    const mt=mates.map(p=>{const pc=codeOf(p,iso);const pd=CODES[pc];const pb=pd?pd.bg:"#eeeeee",pf=pd?pd.fg:"#555";const pl=pd?chipLabel(pc):esc(pc);return `<span class="mm${p.id===S.me?" me":""}" style="background:${pb};color:${pf}">${esc(dispName(p).slice(-2))}${pl}</span>`}).join("");
+    h+=`<div class="${cls}" data-cal="${iso}"><div><span class="dn">${d}</span>${me?` <span class="bc" style="background:${bg};color:${fg}">${label}</span>`:""}</div>${hol?`<div class="hn">${esc(hol)}</div>`:""}<div class="mt">${mt}</div></div>`;
+  }
+  h+='</div>';
+  const sd=new Date(ms(selIso));const selHol=holidayName(selIso);
+  h+=`<div class="calp"><div class="calt">${+selIso.slice(5,7)}월 ${+selIso.slice(8)}일 (${WD[sd.getUTCDay()]})${selHol?` <span class="hn">${esc(selHol)}</span>`:""}</div>`;
+  mates.forEach(p=>{
+    const c=codeOf(p,selIso);const def=CODES[c];
+    const bg=def?def.bg:"#eeeeee",fg=def?def.fg:"#555";
+    const label=def?chipLabel(c):esc(c.slice(0,3));
+    h+=`<div class="crow" data-calpid="${p.id}" data-iso="${selIso}"><span>${esc(dispName(p))}${p.id===S.me?' <i>나</i>':""}</span><span class="chip" style="background:${bg};color:${fg}">${label}</span></div>`;
+  });
+  return h+'</div></div>';
+}
+function todayScroll(pane){const tn=pane.querySelector("th.dh.today");return tn?Math.max(0,tn.offsetLeft-96-38):0}
+function render(){
+  $("#title").textContent=S.cfg.title||"교대 근무표";
+  $("#mon").textContent=S.y+"년 "+S.m+"월";
+  const pane=$("#pane");
+  pane.innerHTML=buildView(S.y,S.m);
+  // 달이 바뀔 때 한 번만, 오늘 칸이 왼쪽에 보이도록 가로 스크롤을 맞춘다
+  const key=S.y+"-"+S.m;
+  if(S.scrolledFor!==key){S.scrolledFor=key;pane.scrollLeft=todayScroll(pane)}
+  const mp=S.me&&S.cfg.staff.find(p=>p.id===S.me);
+  $("#me").innerHTML=mp?`내 이름 <b>${esc(mp.team)} ${esc(dispName(mp))}</b> <button id="rename" class="ghost">이름 고치기</button> <button id="viewtoggle" class="ghost">${viewMine()?"전체 보기":"내 조만 보기"}</button> <button id="notify" class="ghost">${(S.people[S.me]||{}).notify?"알림 끄기":"알림 켜기"}</button> <button id="logout" class="ghost">다른 사람으로</button>`:`<button id="pickme" class="pri">내 이름 고르기</button><span>이름을 고르면 근태를 고칠 수 있어요</span>`;
+}
+
+// ---- 화면 이벤트 ----
+$("#wrap").addEventListener("click",e=>{
+  if(pressFired){pressFired=false;return}
+  if(animating)return;
+  const cal=e.target.closest("[data-cal]");
+  if(cal){S.sel={pid:S.me,iso:cal.dataset.cal};render();return}
+  const crow=e.target.closest("[data-calpid]");
+  if(crow){onCell(crow.dataset.calpid,crow.dataset.iso);return}
+  const td=e.target.closest("td.c");
+  if(td){onCell(td.dataset.pid,td.dataset.iso);return}
+  const th=e.target.closest("th.dh");
+  if(th){S.sel={pid:S.sel?S.sel.pid:null,iso:th.dataset.iso};render();return}
+  const nm=e.target.closest("th.nm[data-name]");
+  if(nm){S.sel={pid:nm.dataset.name,iso:S.sel?S.sel.iso:null};render()}
+});
+// 달력 날짜 칸을 꾹 누르면 내 근태 선택창이 열린다 (짧게 누르면 날짜 선택)
+let pressTimer=null,pressFired=false,pressX=0,pressY=0;
+function cancelPress(){clearTimeout(pressTimer);pressTimer=null}
+$("#wrap").addEventListener("pointerdown",e=>{
+  const cd=e.target.closest("[data-cal]");
+  if(!cd||!S.me)return;
+  pressFired=false;pressX=e.clientX;pressY=e.clientY;
+  pressTimer=setTimeout(()=>{
+    pressTimer=null;pressFired=true;
+    if(navigator.vibrate)navigator.vibrate(30);
+    onCell(S.me,cd.dataset.cal);
+  },500);
+});
+$("#wrap").addEventListener("pointermove",e=>{
+  if(pressTimer&&(Math.abs(e.clientX-pressX)>10||Math.abs(e.clientY-pressY)>10))cancelPress();
+});
+["pointerup","pointercancel","pointerleave"].forEach(ev=>$("#wrap").addEventListener(ev,cancelPress));
+$("#wrap").addEventListener("contextmenu",e=>{if(e.target.closest("[data-cal]"))e.preventDefault()});
+
+$("#me").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="rename")return openRename();
+  if(b.id==="viewtoggle"){setViewMine(!viewMine());render();return}
+  if(b.id==="notify")return setNotify(!((S.people[S.me]||{}).notify));
+  if(b.id==="logout"){lsSet(null);S.me=null;render();pickMe()}
+  if(b.id==="pickme")pickMe();
+});
+$("#prev").onclick=()=>moveMonth(-1);
+$("#next").onclick=()=>moveMonth(1);
+$("#today").onclick=()=>{const n=new Date();S.y=n.getFullYear();S.m=n.getMonth()+1;render()};
+$("#settings").onclick=()=>openSettings();
+
+// ---- 사용법 안내 (처음 열었을 때 한 번 보여주고, 상단 '사용법' 버튼으로 다시 볼 수 있다) ----
+function showGuide(){
+  sheet(`<h3>사용법</h3>
+  <div class="note">
+  <b>1. 내 이름 고르기</b><br>처음이면 본인 이름을 고르고 비밀번호 4자리를 정하세요. 다음부터는 이 기기에서 자동으로 들어갑니다.<br><br>
+  <b>2. 근태 바꾸기</b><br>내 칸을 누르거나, 달력에서 날짜를 꾹 누르면 근태를 고를 수 있어요. 직접 입력도 가능합니다.<br><br>
+  <b>3. 보기 바꾸기</b><br>"내 조만 보기"는 달력으로, "전체 보기"는 전체 표로 보여줍니다.<br><br>
+  <b>4. 알림</b><br>"알림 켜기"를 누르면 같은 조원이 근태를 바꿀 때 알림을 받습니다. 원하지 않으면 "알림 끄기"를 누르세요.<br><br>
+  <b>5. 이름 고치기</b><br>상단의 "이름 고치기"에서 내 이름을 바꿀 수 있어요.<br><br>
+  <b>6. 되돌리기</b><br>칸 오른쪽 위 점이 있는 칸은 직접 바꾼 칸입니다. 내 칸을 눌러 나온 창의 "근무표대로 되돌리기"로 원래대로 돌릴 수 있어요.<br><br>
+  <b>7. 앱처럼 홈 화면에 추가</b><br>
+  <b>안드로이드(크롬)</b>: 주소창 오른쪽 ⋮ 메뉴 → "앱 설치" 또는 "홈 화면에 추가"를 누르세요.<br>
+  <b>아이폰(사파리)</b>: 아래 공유 버튼(□↑) → "홈 화면에 추가"를 누르세요. 아이폰은 사파리로 열어야 추가됩니다.<br>
+  추가하면 홈 화면에 아이콘이 생겨서 앱처럼 바로 열 수 있어요.<br><br>
+  <b>8. 개인 일정</b><br>상단의 "개인 일정"을 누르면 나만 보는 달력이 열려요. 날짜 칸을 누르면 메모를 쓰고 저장할 수 있어요.<br>
+  메모는 이 기기에만 저장되어 다른 조원에게 공유되지 않아요. 폰을 바꾸거나 브라우저 데이터를 지우면 메모도 함께 사라지니 주의하세요.
+  </div>
+  <div class="row"><button id="gclose" class="pri" style="flex:1">확인</button></div>`,
+  e=>{if(e.target.closest("#gclose"))closeSheet()});
+  try{localStorage.setItem("roster-guide-seen","1")}catch(e){}
+}
+$("#guide").onclick=()=>showGuide();
+
+// ---- 개인 일정 (이 기기에만 저장, 공유 안 됨) ----
+let MEMO={y:0,m:0};
+function memoKey(){return "roster-memo-"+S.me}
+function memoLoad(){try{return JSON.parse(localStorage.getItem(memoKey())||"{}")}catch(e){return {}}}
+function memoSave(d){try{localStorage.setItem(memoKey(),JSON.stringify(d))}catch(e){toast("저장하지 못했어요")}}
+function openMemo(){
+  if(!S.me)return toast("먼저 내 이름을 골라 주세요");
+  MEMO={y:S.y,m:S.m};
+  $("#memo").classList.add("show");
+  renderMemo();
+}
+function renderMemo(){
+  $("#mTitle").textContent=MEMO.y+"년 "+MEMO.m+"월";
+  const d=memoLoad();
+  const nd=new Date(Date.UTC(MEMO.y,MEMO.m,0)).getUTCDate();
+  const lead=new Date(Date.UTC(MEMO.y,MEMO.m-1,1)).getUTCDay();
+  let h="";
+  WD.forEach(w=>{h+=`<div class="calh">${w}</div>`});
+  for(let i=0;i<lead;i++)h+='<div class="memo-cell blank"></div>';
+  for(let day=1;day<=nd;day++){
+    const iso=MEMO.y+"-"+pad(MEMO.m)+"-"+pad(day);
+    const wd=new Date(ms(iso)).getUTCDay();
+    const hol=holidayName(iso);
+    const color=(wd===0||hol)?"var(--red)":(wd===6?"var(--blue)":"inherit");
+    h+=`<div class="memo-cell${iso===S.today?" today":""}" data-memo="${iso}"><div class="dn" style="color:${color}">${day}</div>${d[iso]?`<div class="mt">${esc(d[iso])}</div>`:""}</div>`;
+  }
+  $("#mGrid").innerHTML=h;
+}
+function openMemoEdit(iso){
+  const d=memoLoad();
+  const dt=new Date(ms(iso));
+  sheet(`<h3>${+iso.slice(5,7)}월 ${+iso.slice(8)}일 (${WD[dt.getUTCDay()]}) 개인 일정</h3>
+  <div class="note">이 기기에만 저장되며 다른 사람에게 공유되지 않아요.</div>
+  <textarea id="mtext" rows="5" style="width:100%;font:inherit;padding:8px;box-sizing:border-box;border:1px solid var(--line);border-radius:8px">${esc(d[iso]||"")}</textarea>
+  <div class="row"><button id="msave" class="pri" style="flex:1">저장</button><button id="mdel" class="ghost" style="flex:1">삭제</button><button id="mcancel" class="ghost" style="flex:1">닫기</button></div>`,
+  e=>{
+    const id=(e.target.closest("button")||{}).id;
+    if(id==="msave"){const t=$("#mtext").value.trim();const x=memoLoad();if(t)x[iso]=t;else delete x[iso];memoSave(x);closeSheet();renderMemo()}
+    if(id==="mdel"){const x=memoLoad();delete x[iso];memoSave(x);closeSheet();renderMemo()}
+    if(id==="mcancel")closeSheet();
+  });
+}
+$("#memoBtn").onclick=()=>openMemo();
+$("#mClose").onclick=()=>$("#memo").classList.remove("show");
+$("#mPrev").onclick=()=>{MEMO.m--;if(MEMO.m<1){MEMO.m=12;MEMO.y--}renderMemo()};
+$("#mNext").onclick=()=>{MEMO.m++;if(MEMO.m>12){MEMO.m=1;MEMO.y++}renderMemo()};
+$("#mGrid").addEventListener("click",e=>{const c=e.target.closest("[data-memo]");if(c)openMemoEdit(c.dataset.memo)});
+setTimeout(()=>{try{if(!localStorage.getItem("roster-guide-seen"))showGuide()}catch(e){}},1200);
+$("#bg").onclick=closeSheet;
+function moveMonth(k){const t=new Date(S.y,S.m-1+k,1);S.y=t.getFullYear();S.m=t.getMonth()+1;render()}
+// 손가락을 따라 표가 움직이고 옆 달의 표도 같이 보인다. 충분히 밀면 달이 넘어간다
+function atRightEnd(pane){return pane.scrollLeft+pane.clientWidth>=pane.scrollWidth-2}
+function atLeftEnd(pane){return pane.scrollLeft<=2}
+let drag=null,animating=false,wheelCool=0;
+
+// k=1: 다음 달(오른쪽에서 들어옴), k=-1: 이전 달(왼쪽에서 들어옴)
+function makeNb(k){
+  const t=new Date(S.y,S.m-1+k,1);
+  const nb=document.createElement("div");
+  nb.className="pane nb";
+  nb.innerHTML=buildView(t.getFullYear(),t.getMonth()+1);
+  $("#wrap").appendChild(nb);
+  nb.style.transform=`translateX(${k*$("#wrap").clientWidth}px)`;
+  nb.scrollLeft=todayScroll(nb);
+  return nb;
+}
+function commitMonth(k,nb){
+  animating=true;
+  const pane=$("#pane"),W=$("#wrap").clientWidth;
+  nb.getBoundingClientRect();
+  pane.style.transition="transform .2s ease-out";
+  nb.style.transition="transform .2s ease-out";
+  pane.style.transform=`translateX(${-k*W}px)`;
+  nb.style.transform="translateX(0px)";
+  setTimeout(()=>{
+    pane.style.transition="";pane.style.transform="";
+    nb.remove();
+    moveMonth(k);
+    toast(S.y+"년 "+S.m+"월");
+    animating=false;
+  },210);
+}
+function springBack(k,nb){
+  const pane=$("#pane"),W=$("#wrap").clientWidth;
+  pane.style.transition="transform .15s ease-out";
+  nb.style.transition="transform .15s ease-out";
+  pane.style.transform="translateX(0px)";
+  nb.style.transform=`translateX(${k*W}px)`;
+  setTimeout(()=>{nb.remove();pane.style.transition="";pane.style.transform=""},160);
+}
+
+$("#wrap").addEventListener("touchstart",e=>{
+  if(animating){drag=null;return}
+  const pane=$("#pane");
+  drag={x:e.touches[0].clientX,y:e.touches[0].clientY,right:atRightEnd(pane),left:atLeftEnd(pane),active:false,dx:0,k:0,nb:null};
+},{passive:true});
+
+$("#wrap").addEventListener("touchmove",e=>{
+  if(!drag||animating)return;
+  const dx0=e.touches[0].clientX-drag.x;
+  const dy=e.touches[0].clientY-drag.y;
+  if(!drag.active){
+    if(Math.abs(dy)>Math.abs(dx0)&&Math.abs(dy)>8){drag=null;return}  // 위아래로 움직이면 무시
+    if((drag.right&&dx0<0)||(drag.left&&dx0>0)){
+      drag.active=true;
+      drag.k=dx0<0?1:-1;
+      drag.nb=makeNb(drag.k);
+    }else return;
+  }
+  if(e.cancelable)e.preventDefault();
+  // 한쪽 방향으로만 움직이게 한다
+  const dx=drag.k>0?Math.min(dx0,0):Math.max(dx0,0);
+  drag.dx=dx;
+  const pane=$("#pane"),W=$("#wrap").clientWidth;
+  pane.style.transition="none";
+  drag.nb.style.transition="none";
+  pane.style.transform=`translateX(${dx}px)`;
+  drag.nb.style.transform=`translateX(${dx+drag.k*W}px)`;
+},{passive:false});
+
+$("#wrap").addEventListener("touchend",()=>{
+  if(!drag)return;
+  const d=drag;drag=null;
+  if(!d.active)return;
+  const W=$("#wrap").clientWidth;
+  if(Math.abs(d.dx)>=Math.min(90,W*0.2))commitMonth(d.k,d.nb);
+  else springBack(d.k,d.nb);
+});
+
+// 마우스 휠이나 트랙패드로 끝에서 더 밀어도 넘어간다
+$("#wrap").addEventListener("wheel",e=>{
+  if(Math.abs(e.deltaX)<=Math.abs(e.deltaY)||animating)return;
+  const now=Date.now();if(now<wheelCool)return;
+  const pane=$("#pane");
+  if(e.deltaX>0&&atRightEnd(pane)){wheelCool=now+800;commitMonth(1,makeNb(1))}
+  else if(e.deltaX<0&&atLeftEnd(pane)){wheelCool=now+800;commitMonth(-1,makeNb(-1))}
+},{passive:true});
+
+function onCell(pid,iso){
+  S.sel={pid,iso};render();
+  if(S.me===pid)openEdit(pid,iso);
+  else toast("본인 칸만 고칠 수 있어요");
+}
+
+// ---- 시트 ----
+function sheet(html,handler){
+  const el=$("#sheet");el.innerHTML=html;el.onclick=handler;el.scrollTop=0;
+  el.classList.add("show");$("#bg").classList.add("show");
+}
+function closeSheet(){$("#sheet").classList.remove("show");$("#bg").classList.remove("show")}
+function setMsg(t){const el=$("#smsg");if(el)el.textContent=t}
+let tt;function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("show");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("show"),1800)}
+
+function openEdit(pid,iso){
+  if(!S.synced[pid])return toast("불러오는 중이에요. 잠시 후 다시 눌러 주세요");
+  const p=S.cfg.staff.find(x=>x.id===pid);const pr=S.people[pid]||{};
+  const manual=!!(pr.over&&pr.over[iso]);
+  let b=`<h3>${+iso.slice(5,7)}월 ${+iso.slice(8)}일 · ${esc(dispName(p))}</h3><div class="note">현재: <b>${esc(codeOf(p,iso))}</b> ${manual?"(직접 바꾼 칸)":"(근무표대로)"}</div><div class="codes" style="margin-top:10px">`;
+  PICK.forEach(c=>{const d=CODES[c];b+=`<button data-code="${c}" style="background:${d.bg};color:${d.fg}">${c}<br><small>${d.n}</small></button>`});
+  b+=`</div><div class="row"><input id="free" maxlength="12" placeholder="직접 입력 (예: 외출 2시간)"><button id="freeok" class="pri">입력</button></div>
+  <div class="row"><button id="auto" class="ghost" style="flex:1">근무표대로 되돌리기</button><button id="closeS" class="ghost" style="flex:1">닫기</button></div><div class="msg" id="smsg"></div>`;
+  sheet(b,async e=>{
+    const x=e.target.closest("button");if(!x)return;
+    if(x.dataset.code)return saveOver(pid,iso,x.dataset.code);
+    if(x.id==="freeok"){const v=$("#free").value.trim();if(!v)return setMsg("입력할 내용을 적어 주세요");return saveOver(pid,iso,v)}
+    if(x.id==="auto")return saveOver(pid,iso,null);
+    if(x.id==="closeS")closeSheet();
+  });
+}
+
+async function saveOver(pid,iso,code){
+  if(!S.db)return setMsg("저장소에 연결되지 않았어요");
+  const pr=S.people[pid]||{};
+  const over=Object.assign({},pr.over||{});
+  if(code===null)delete over[iso];else over[iso]=code;
+  try{
+    await S.db.doc("people/"+pid).set(pdoc(pid,{over}));
+    S.people[pid]=Object.assign({},pr,{over});
+    // 근태 변경 기록: 알림 보내는 쪽(Apps Script)이 이 기록을 읽는다
+    const who=S.cfg.staff.find(x=>x.id===pid);
+    const by=S.cfg.staff.find(x=>x.id===S.me);
+    if(who)S.db.collection("changes").add({pid,team:who.team,name:dispName(who),iso,code:code||"",by:by?dispName(by):"",at:firebase.firestore.FieldValue.serverTimestamp()}).catch(()=>{});
+    closeSheet();render();
+  }catch(err){setMsg("저장하지 못했어요. 편집 권한이 있는지 확인해 주세요.")}
+}
+
+// ---- 근태 변경 알림 켜기/끄기 (이 기기 기준) ----
+async function setNotify(on){
+  if(!S.me||!S.db)return;
+  let tok=null;
+  if(on){
+    if(!("Notification" in window)||!firebase.messaging.isSupported())return toast("이 기기에서는 알림을 지원하지 않아요 (아이폰은 홈 화면에 추가 후 사용)");
+    const perm=await Notification.requestPermission();
+    if(perm!=="granted")return toast("알림을 허용해야 받을 수 있어요");
+    try{
+      const reg=await navigator.serviceWorker.ready;
+      tok=await firebase.messaging().getToken({vapidKey:VAPID_KEY,serviceWorkerRegistration:reg});
+    }catch(e){tok=null}
+    if(!tok)return toast("알림 등록에 실패했어요");
+  }
+  try{
+    await S.db.doc("people/"+S.me).set(pdoc(S.me,{notify:on,tok}));
+    S.people[S.me]=Object.assign({},S.people[S.me]||{},{notify:on,tok});
+    render();
+    toast(on?"근태 변경 알림을 켰어요":"근태 변경 알림을 껐어요");
+  }catch(e){toast("알림 설정을 저장하지 못했어요")}
+}
+
+// ---- 이름과 비밀번호 ----
+async function hash(pid,pin){
+  const d=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("roster|"+pid+"|"+pin));
+  return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function viewMine(){try{return localStorage.getItem("roster-view")==="mine"}catch(e){return false}}
+function setViewMine(v){try{if(v)localStorage.setItem("roster-view","mine");else localStorage.removeItem("roster-view")}catch(e){}}
+function visibleStaff(){const me=S.me&&S.cfg.staff.find(x=>x.id===S.me);if(!viewMine()||!me)return S.cfg.staff;return S.cfg.staff.filter(x=>x.team===me.team)}
+function lsGet(){try{return JSON.parse(localStorage.getItem("roster-me")||"null")}catch(e){return null}}
+function lsSet(v){try{if(v)localStorage.setItem("roster-me",JSON.stringify(v));else localStorage.removeItem("roster-me")}catch(e){}}
+function tryAuto(){
+  if(S.me)return;
+  const o=lsGet();if(!o)return;
+  const pr=S.people[o.pid];
+  if(!pr||!S.synced[o.pid])return;
+  if(pr.pin&&pr.pin===o.h)S.me=o.pid;
+  else lsSet(null);
+}
+function login(pid,h){S.me=pid;lsSet({pid,h});closeSheet();render();toast("로그인했어요")}
+
+function pickMe(){
+  let b='<h3>내 이름 고르기</h3><div class="note">이름을 고르고 비밀번호를 입력하면, 이 기기에서는 다음부터 자동으로 들어옵니다.</div><div class="codes" style="grid-template-columns:repeat(2,1fr);margin-top:10px">';
+  S.cfg.staff.forEach(p=>{b+=`<button data-pid="${p.id}">${esc(p.team)} ${esc(dispName(p))}</button>`});
+  b+='</div>';
+  sheet(b,e=>{const pid=e.target.closest("button")&&e.target.closest("button").dataset.pid;if(pid)askPin(pid)});
+}
+function askPin(pid){
+  if(!S.synced[pid])return toast("불러오는 중이에요. 잠시 후 다시 눌러 주세요");
+  const p=S.cfg.staff.find(x=>x.id===pid);const pr=S.people[pid];
+  const first=!(pr&&pr.pin);
+  sheet(`<h3>${esc(p.team)} ${esc(dispName(p))}</h3><div class="note">${first?"처음 사용입니다. 비밀번호 4자리를 정해 주세요. 다음부터는 이 기기에서 자동으로 들어갑니다.":"비밀번호 4자리를 입력해 주세요."}</div>
+  <div class="row"><input id="pin" type="password" inputmode="numeric" maxlength="4"><button id="pinok" class="pri">확인</button></div>
+  <div class="msg" id="smsg"></div><button id="back" class="ghost">뒤로</button>`,async e=>{
+    const x=e.target.closest("button");if(!x)return;
+    if(x.id==="back")return pickMe();
+    if(x.id!=="pinok")return;
+    const v=$("#pin").value;
+    if(!/^\d{4}$/.test(v))return setMsg("숫자 4자리를 입력해 주세요");
+    const h=await hash(pid,v);
+    if(first){
+      try{await S.db.doc("people/"+pid).set(pdoc(pid,{pin:h}))}
+      catch(err){return setMsg("저장하지 못했어요. 편집 권한을 확인해 주세요.")}
+      S.people[pid]=Object.assign({},pr,{pin:h});
+    }else if(pr.pin!==h)return setMsg("비밀번호가 맞지 않아요");
+    login(pid,h);
+  });
+}
+
+function openRename(){
+  const pid=S.me;const p=S.cfg.staff.find(x=>x.id===pid);
+  sheet(`<h3>이름 고치기</h3><div class="note">${esc(p.team)} · 바꾸면 모든 사람 화면에 바로 반영됩니다.</div>
+  <div class="row"><input id="nname" maxlength="10" value="${esc(dispName(p))}"><button id="nok" class="pri">저장</button></div>
+  <div class="msg" id="smsg"></div><button id="closeS" class="ghost">닫기</button>`,async e=>{
+    const x=e.target.closest("button");if(!x)return;
+    if(x.id==="closeS")return closeSheet();
+    if(x.id!=="nok")return;
+    const v=$("#nname").value.trim();
+    if(!v)return setMsg("이름을 입력해 주세요");
+    const pr=S.people[pid]||{};
+    try{
+      await S.db.doc("people/"+pid).set(pdoc(pid,{name:v}));
+      S.people[pid]=Object.assign({},pr,{name:v});
+      closeSheet();render();toast("이름을 바꿨어요");
+    }catch(err){setMsg("저장하지 못했어요. 편집 권한을 확인해 주세요.")}
+  });
+}
+
+// ---- 설정 (관리자) ----
+let DRAFT=null;
+let ADMIN_OK=false;
+function openSettings(){
+  if(ADMIN_OK)return openSettingsNow();
+  if(!S.cfg.adminHash)return askAdminFirst();
+  sheet(`<h3>관리자 확인</h3><div class="note">설정은 관리자 비밀번호를 입력해야 열 수 있어요.</div>
+  <div class="row"><input id="apw" type="password"><button id="aok" class="pri">확인</button></div>
+  <div class="msg" id="smsg"></div><button id="closeS" class="ghost">닫기</button>`,async e=>{
+    const x=e.target.closest("button");if(!x)return;
+    if(x.id==="closeS")return closeSheet();
+    if(x.id!=="aok")return;
+    const h=await hashAdmin($("#apw").value);
+    if(h!==S.cfg.adminHash)return setMsg("관리자 비밀번호가 맞지 않아요");
+    ADMIN_OK=true;openSettingsNow();
+  });
+}
+function askAdminFirst(){
+  sheet(`<h3>관리자 비밀번호 정하기</h3><div class="note">처음 설정입니다. 관리자 비밀번호를 정해 주세요. 조원에게는 알려 주지 마세요.</div>
+  <div class="row"><input id="apw" type="password"><button id="aok" class="pri">저장</button></div>
+  <div class="msg" id="smsg"></div><button id="closeS" class="ghost">닫기</button>`,async e=>{
+    const x=e.target.closest("button");if(!x)return;
+    if(x.id==="closeS")return closeSheet();
+    if(x.id!=="aok")return;
+    const v=$("#apw").value;
+    if(v.length<4)return setMsg("4자리 이상으로 정해 주세요");
+    if(!S.db)return setMsg("데이터베이스에 연결되지 않았어요");
+    const h=await hashAdmin(v);
+    try{
+      await S.db.doc("config/main").set(Object.assign({},S.cfg,{adminHash:h}));
+      S.cfg=Object.assign({},S.cfg,{adminHash:h});ADMIN_OK=true;openSettingsNow();
+    }catch(err){setMsg("저장하지 못했어요. 데이터베이스 설정을 확인해 주세요.")}
+  });
+}
+function hashAdmin(v){return hash("admin",v)}
+function openSettingsNow(){DRAFT=JSON.parse(JSON.stringify(S.cfg));DRAFT.staff.forEach((p,i)=>{p.name=dispName(S.cfg.staff[i])});drawSettings()}
+function effectiveHolidays(cfg,Y){
+  const out={};
+  Object.keys(HOL_BUILTIN).forEach(d=>{if(+d.slice(0,4)===Y&&!(cfg.hol_del||[]).includes(d))out[d]=HOL_BUILTIN[d]});
+  Object.keys(cfg.hol_add||{}).forEach(d=>{if(+d.slice(0,4)===Y)out[d]=cfg.hol_add[d]});
+  return Object.entries(out).sort((a,b)=>a[0]<b[0]?-1:1);
+}
+function drawSettings(){
+  const Y=S.y;
+  let b=`<h3>설정 (관리자)</h3><div class="note">저장하면 모든 사람의 화면에 반영됩니다. 편집 권한이 있는 사람만 저장할 수 있어요.</div>
+  <div class="row"><span style="width:76px;font-size:13px">제목</span><input id="s_title" value="${esc(DRAFT.title)}"></div>
+  <div class="row"><span style="width:76px;font-size:13px">순환 기준일</span><input id="s_base" type="date" value="${esc(DRAFT.base)}"></div>
+  <div class="note">기준일은 1조가 A 1일째인 날입니다. 2조·3조·4조는 6일씩 차례로 뒤따릅니다.</div>
+  <h3 style="margin-top:14px">공휴일 (${Y}년)</h3>`;
+  effectiveHolidays(DRAFT,Y).forEach(([d,n])=>{b+=`<div class="row"><span style="flex:1;font-size:13px">${d.slice(5)} ${esc(n)}</span><button data-hdel="${d}" class="ghost">삭제</button></div>`});
+  b+=`<div class="row"><input id="h_date" type="date"><input id="h_name" placeholder="이름"><button data-hadd="1">추가</button></div>
+  <div class="note">이름을 비우고 추가하면 빠진 기본 공휴일을 다시 넣습니다.</div>
+  <h3 style="margin-top:14px">조 · 이름</h3>`;
+  DRAFT.staff.forEach((p,i)=>{
+    b+=`<div class="row"><select data-team="${i}" style="flex:0 0 84px">${TEAMS.map(t=>`<option${t===p.team?" selected":""}>${t}</option>`).join("")}</select><input data-name="${i}" value="${esc(p.name)}"><button data-reset="${p.id}" class="ghost">비번 초기화</button></div>`;
+  });
+  b+=`<div class="row"><button id="s_save" class="pri" style="flex:1">저장</button><button id="s_close" class="ghost" style="flex:1">닫기</button></div><div class="msg" id="smsg"></div>`;
+  sheet(b,settingsClick);
+}
+function readSettingsInputs(){
+  DRAFT.title=$("#s_title").value;
+  DRAFT.base=$("#s_base").value||DEFAULT_BASE;
+  DRAFT.staff.forEach((p,i)=>{
+    p.team=$(`[data-team="${i}"]`).value;
+    p.name=$(`[data-name="${i}"]`).value.trim()||p.name;
+  });
+}
+async function settingsClick(e){
+  const b=e.target.closest("button");if(!b)return;
+  if(b.id==="s_close")return closeSheet();
+  if(b.id==="s_save")return saveSettings();
+  if(b.dataset.hadd){
+    const d=$("#h_date").value,n=$("#h_name").value.trim();
+    readSettingsInputs();
+    if(!d)return setMsg("날짜를 고르세요");
+    DRAFT.hol_del=DRAFT.hol_del.filter(x=>x!==d);
+    if(n)DRAFT.hol_add[d]=n;
+    drawSettings();return;
+  }
+  if(b.dataset.hdel){
+    const d=b.dataset.hdel;
+    readSettingsInputs();
+    delete DRAFT.hol_add[d];
+    if(HOL_BUILTIN[d]&&!DRAFT.hol_del.includes(d))DRAFT.hol_del.push(d);
+    drawSettings();return;
+  }
+  if(b.dataset.reset){
+    const pid=b.dataset.reset;const pr=S.people[pid]||{};
+    try{
+      await S.db.doc("people/"+pid).set(pdoc(pid,{pin:null}));
+      S.people[pid]=Object.assign({},pr,{pin:null});
+      setMsg("비밀번호를 초기화했어요. 본인이 다시 정하면 됩니다.");
+      if(S.me===pid){lsSet(null);S.me=null;render()}
+    }catch(err){setMsg("초기화하지 못했어요. 편집 권한을 확인해 주세요.")}
+  }
+}
+async function saveSettings(){
+  readSettingsInputs();
+  const cfg={title:(DRAFT.title||"").trim()||"교대 근무표",base:DRAFT.base||DEFAULT_BASE,staff:DRAFT.staff,hol_add:DRAFT.hol_add||{},hol_del:DRAFT.hol_del||[],adminHash:S.cfg.adminHash||null};
+  try{
+    await S.db.doc("config/main").set(cfg);
+    S.cfg=cfg;
+    for(const p of cfg.staff){
+      const pr=S.people[p.id]||{};
+      if(p.name!==dispName(p)){
+        await S.db.doc("people/"+p.id).set(pdoc(p.id,{name:p.name}));
+        S.people[p.id]=Object.assign({},pr,{name:p.name});
+      }
+    }
+    closeSheet();render();toast("저장했어요");
+  }catch(err){setMsg("저장하지 못했어요. 관리자(편집 권한이 있는 사람)만 설정을 바꿀 수 있어요.")}
+}
+
+// ---- 데이터 연결 (실시간) ----
+function subscribe(){
+  S.db.doc("config/main").onSnapshot(snap=>{
+    if(snap.exists){S.cfg=Object.assign(defaultCfg(),snap.data())}
+    render();
+  },()=>toast("설정을 불러오지 못했어요"));
+  defaultStaff().forEach(p=>{
+    S.db.doc("people/"+p.id).onSnapshot(snap=>{
+      S.synced[p.id]=!(snap.metadata&&snap.metadata.fromCache);
+      S.people[p.id]=snap.exists?snap.data():{pin:null,over:{}};
+      tryAuto();render();
+    },()=>{S.synced[p.id]=false});
+  });
+}
+
+(async()=>{
+  render();
+  try{
+    if(typeof firebase==="undefined")throw new Error("no sdk");
+    if(FIREBASE_CONFIG.projectId.indexOf("프로젝트-ID")===0)throw new Error("no config");
+    const app=firebase.apps.length?firebase.app():firebase.initializeApp(FIREBASE_CONFIG);
+    S.db=firebase.firestore(app);
+  }catch(e){S.db=null;toast("데이터베이스 설정을 확인해 주세요 (관리자 안내 참고)");return}
+  subscribe();
+})();
+
+// 자정이 지나면 오늘 표시를 바꾼다 (1분마다, 화면으로 돌아올 때도)
+function checkToday(){const t=todayIso();if(t!==S.today){S.today=t;render()}}
+setInterval(checkToday,60000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)checkToday()});
+</script>
+</body>
+</html>
