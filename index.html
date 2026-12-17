@@ -15,7 +15,7 @@
 <style>
 :root{--ink:#1f2a33;--mute:#7a8691;--line:#d9dee3;--land:#f6f7f8;--red:#c4122f;--blue:#1b5fc1;--pick:#2f6fd6;--pickline:#1f4fa0;--brown:#b5651d;--cell:38px}
 *{box-sizing:border-box}
-html,body{margin:0;height:100%;font-family:-apple-system,"Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:var(--ink);background:#fff}
+html,body{margin:0;height:100%;overscroll-behavior-y:contain;font-family:-apple-system,"Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:var(--ink);background:#fff}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header{display:flex;align-items:center;gap:6px;padding:10px 10px;background:var(--land);border-bottom:1px solid var(--line);flex-wrap:wrap}
 #title{font-size:15px;font-weight:700;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -548,6 +548,27 @@ $("#instBtn").onclick=async()=>{
   e=>{if(e.target.closest("#iclose"))closeSheet()});
 };
 initInstallBar();
+
+// ---- 당겨서 새로고침 (아이폰 홈 화면 앱은 기본 새로고침이 없어서 직접 처리) ----
+// 근무표가 맨 위에 있을 때 손가락으로 아래로 충분히 당기면 새로고침한다.
+{
+  let sy=null,sx=0,armed=false;
+  const wrapEl=$("#wrap");
+  wrapEl.addEventListener("touchstart",e=>{
+    sy=e.touches[0].clientY;sx=e.touches[0].clientX;
+    armed=$("#pane").scrollTop<=0;
+  },{passive:true});
+  wrapEl.addEventListener("touchend",e=>{
+    if(sy===null)return;
+    const t=e.changedTouches[0];
+    const dy=t.clientY-sy,dx=t.clientX-sx;
+    sy=null;
+    if(armed&&dy>80&&Math.abs(dx)<50&&!$("#memo").classList.contains("show")){
+      toast("새로고침하는 중이에요");
+      setTimeout(()=>location.reload(),300);
+    }
+  },{passive:true});
+}
 
 // ---- 상단 메뉴(제목·버튼 줄) 펼치기/접기 ----
 // 기본은 펼쳐져 있고, 맨 위의 ▲ 를 누르면 접힌다. 상태는 이 기기에 기억한다.
