@@ -79,6 +79,13 @@ td.tday{box-shadow:inset 2px 0 var(--brown),inset -2px 0 var(--brown)}
 td.sel{outline:3px solid var(--pickline);outline-offset:-3px;z-index:1}
 td.mine{cursor:pointer}
 td.free{color:#555}
+/* 모든 조 보기: 한 화면에 전부 들어가도록 줄 높이를 화면에 맞춘다 */
+table.fit th,table.fit td{height:var(--rowh,34px);padding:0}
+table.fit thead th{height:44px}
+table.fit td{font-size:max(9px,calc(var(--rowh,34px)*.48));line-height:1}
+table.fit .nm{font-size:max(9px,calc(var(--rowh,34px)*.44));line-height:1.1;padding:0 4px;overflow:hidden;text-overflow:ellipsis;max-width:96px}
+table.fit .nm small{font-size:max(8px,calc(var(--rowh,34px)*.36))}
+table.fit .dot{width:3px;height:3px}
 .calwrap{padding-bottom:12px}
 .calg{display:grid;grid-template-columns:repeat(7,1fr)}
 .calh{text-align:center;font-size:12px;font-weight:600;padding:6px 0;color:var(--mute);border-bottom:1px solid var(--line)}
@@ -223,6 +230,19 @@ function buildTable(y,m){
 // 달력 칩 표시: A/B/C/휴는 글자 그대로, 나머지 기본 근태는 이름(연차, 반차 등)으로, 직접 입력은 그대로
 function chipLabel(c){return (CODES[c]&&!"ABC휴".includes(c))?esc(CODES[c].n):esc(c)}
 function buildView(y,m){return viewMine()&&S.me?buildCalendar(y,m):buildTable(y,m)}
+// 모든 조 보기: 화면 높이에 맞춰 줄 높이를 정해서, 세로 스크롤 없이 한눈에 보이게 한다
+function fitTable(){
+  const pane=$("#pane");const t=pane.querySelector("table");
+  if(!t){pane.style.removeProperty("--rowh");return}
+  const n=t.querySelectorAll("tbody tr").length;if(!n)return;
+  const head=(t.querySelector("thead tr")||{offsetHeight:44}).offsetHeight;
+  const avail=pane.clientHeight-head-4;
+  const rh=Math.max(14,Math.floor(avail/n));
+  pane.style.setProperty("--rowh",rh+"px");
+  t.classList.add("fit");
+}
+window.addEventListener("resize",()=>fitTable());
+window.addEventListener("orientationchange",()=>setTimeout(fitTable,200));
 function buildCalendar(y,m){
   const nd=new Date(Date.UTC(y,m,0)).getUTCDate();
   const lead=new Date(Date.UTC(y,m-1,1)).getUTCDay();
@@ -259,6 +279,7 @@ function render(){
   $("#mon").textContent=S.y+"년 "+S.m+"월";
   const pane=$("#pane");
   pane.innerHTML=buildView(S.y,S.m);
+  fitTable();
   // 달이 바뀔 때 한 번만, 오늘 칸이 왼쪽에 보이도록 가로 스크롤을 맞춘다
   const key=S.y+"-"+S.m;
   if(S.scrolledFor!==key){S.scrolledFor=key;pane.scrollLeft=todayScroll(pane)}
