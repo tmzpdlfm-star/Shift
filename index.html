@@ -18,7 +18,10 @@
 html,body{margin:0;height:100%;font-family:-apple-system,"Malgun Gothic","맑은 고딕",system-ui,sans-serif;color:var(--ink);background:#fff}
 body{display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 header{display:flex;align-items:center;gap:6px;padding:10px 10px;background:var(--land);border-bottom:1px solid var(--line);flex-wrap:wrap}
-#title{font-size:15px;font-weight:700;flex:1;min-width:0;white-space:nowrap}
+#title{font-size:15px;font-weight:700;flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+header button,.nav{flex-shrink:0}
+.nav{display:flex;align-items:center;gap:4px}
+@media (max-width:380px){header button{padding:5px 5px;font-size:12px}#title{font-size:14px}}
 header{gap:4px;padding:8px 8px}
 header button{padding:6px 7px;font-size:13px;white-space:nowrap}
 #mon{font-size:14px;font-weight:700;white-space:nowrap}
@@ -112,7 +115,7 @@ input,select{font:inherit;padding:8px;border:1px solid var(--line);border-radius
 <header>
   <div id="title">교대 근무표</div>
   <button id="guide" class="ghost">사용법</button>
-  <button id="prev">◀</button><div id="mon"></div><button id="next">▶</button>
+  <div class="nav"><button id="prev">◀</button><div id="mon"></div><button id="next">▶</button></div>
   <button id="today" class="ghost">오늘</button>
   <button id="memoBtn" class="ghost">개인 일정</button>
   <button id="settings" class="ghost">설정</button>
